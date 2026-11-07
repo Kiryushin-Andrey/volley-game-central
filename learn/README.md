@@ -1,0 +1,85 @@
+# Neo4j course: migrating volley-game-central from PostgreSQL to Neo4j
+
+A learning project, not for production. At the end, this branch (`learn/neo4j-migration`)
+must be fully working on Neo4j. This folder, `learn/`, is the course's tooling and lessons; it exists only on this branch. Each step is one small change
+that teaches one thing, with an interactive lesson in Roer's Generative UI panel. Each lesson
+also teaches A2UI (generative UI) itself.
+
+**One step per session is fine.** Start a new session in `~/volley-game-central`, on this branch, and run
+`/neo4j-course` (the skill is `.agents/skills/neo4j-course`, also only on this branch). It reads this file, shows the current step's lesson in that session's panel,
+and carries on. Update "Progress" below at the end of every step.
+
+## Progress
+
+| Step | Status | Notes |
+|------|--------|-------|
+| 0 · Hello, graph | lesson format done; **implementation not started** | Branch created, tooling moved into `learn/`. The lesson shows sample results and says so. |
+| 1–16 | not started | |
+
+Current step: **0**. Next action: add Neo4j to
+`docker-compose.yml`, add `neo4j-driver` and `backend/scripts/neo4j-hello.ts` (see the lesson's
+Changes tab), start Neo4j, then make "Run on both" and "Check my query" run for real.
+
+## The steps
+
+| # | Step | Code change | Lesson focus |
+|---|------|-------------|--------------|
+| 0 | Hello, graph | Neo4j in docker-compose, neo4j-driver, hello script | Nodes, labels, properties, CREATE/MATCH/RETURN |
+| 1 | Modelling workshop | Docs only: ADR + model diagram | Tables → labels, foreign keys → relationships |
+| 2 | Relationship or node? | Docs + sample data | Relationships with properties vs intermediate nodes (Registration) |
+| 3 | The repository seam | UserRepository interface + Postgres implementation, routes rewired | Ports and adapters |
+| 4 | Driver fundamentals | neo4j/ module: driver, sessions, executeRead/Write, mappers | Sessions, retries, Integer and DateTime |
+| 5 | Schema without migrations | Idempotent constraints/indexes runner | Constraints, node keys, indexes |
+| 6 | Integer IDs | Sequence counter nodes | No serial; atomic increments, locks |
+| 7 | Users on Neo4j | Neo4jUserRepository + shared contract tests | MERGE, SET, OPTIONAL MATCH |
+| 8 | Auth sessions | AuthSessionRepository | Standalone nodes, DETACH DELETE |
+| 9 | Games | GameRepository | Temporal functions, ORDER BY / SKIP / LIMIT |
+| 10 | Registrations and waitlist | RegistrationRepository | count, collect, WITH, ordering in groups |
+| 11 | Admin slots and priority players | Two repositories | Composite node keys, traversals |
+| 12 | Payments and Bunq credentials | Two repositories | Multi-write transactions, cascades by hand |
+| 13 | Spot offers | SpotOfferRepository | No partial unique indexes; concurrency |
+| 14 | Data migration (ETL) | Postgres → Neo4j script | UNWIND batches, idempotent MERGE, verification |
+| 15 | Cutover | STORAGE=neo4j default, CI/E2E on Neo4j, Drizzle removed | Test infrastructure |
+| 16 | Bonus: graph-native features | Read-only endpoints | Variable-length paths, shortestPath |
+
+Each area of the data gets a `STORAGE=postgres|neo4j` switch, and one contract test suite runs against both.
+
+## How a step goes
+
+1. Show the step's lesson: `node learn/a2ui.mjs send step-NN --full`.
+2. Implement the step's small change on this branch, as its own commit.
+3. Make the lesson live: Compare runs real queries, exercises are checked by running them.
+4. Stop. The person reviews and plays with the lesson; answer their clicks and questions.
+5. Update "Progress" above, and save the view with `save_ui` as `neo4j-step-NN`.
+
+## The tooling
+
+Run from the repository root.
+
+
+- `learn/lessons/step-NN.mjs`: one lesson, the source of truth for its view (surface `neo4j-step-NN`).
+- `learn/a2ui.mjs`: sends a lesson and keeps its "Generative UI" tab in sync.
+  - `send <lesson> [--full | --resync] [-m "…"]` sends only what changed since the last send. It uses a full draw when the
+    last send went to another session, or with `--full`. A full draw resets the person's input.
+  - `action <lesson> '<click line>'` logs a click. An `ask` click also opens a question. Then
+    `answer <lesson> <kind:ref> '<text>'` puts your answer in the panel; answer briefly in the terminal too.
+  - `apply <lesson>` applies the lesson's Changes patch (`dataModel.diff`) to the working tree when the person presses
+    "Apply to working directory" (event `applyChanges`): `git apply --check`, `git apply`, then `npm install` where a
+    `package.json` changed. It never commits. Put its JSON output in the lesson's `changesResult` and send.
+- `learn/state/<lesson>/`: what was last sent (and to which pane), the message log, questions and answers. Ignored by git: it belongs to the sessions, not to the course.
+
+The **A2UI Inspector** extension (installed in Roer, source `~/.roer/extension-drafts/a2ui-inspector`)
+records every Generative UI message and click for any session. It shows each view's component tree,
+data model and message log, and its "Redraw in panel" / "Show in this session" buttons put a view
+back after Roer dropped it.
+
+## Rules for the lessons (what the person asked for)
+
+- Stop after each step; never batch steps.
+- The panel's text is small: use heading variants rather than captions. Text is plain (no Markdown, no line breaks).
+- No `Card` (capped at 460 px) or `Modal` (480 px): use a `Column` with `align: stretch` and `Divider`s.
+- `Table` only for short values; it cuts cells to one line. For explanations, use templated item lists.
+- No key/value rows made of two Texts in a Row; stack them.
+- Mermaid diagrams wide and short: LR chains, subgraphs stacked with TB plus `~~~`, one-line labels, stadium shapes.
+- Minimal controls: an inline "?" pill (a one-option ChoicePicker chip toggling a `visible` area), with no title inside it.
+- In extensions: dropdowns (`Select`) to pick one item, plain-language labels rather than raw ids.

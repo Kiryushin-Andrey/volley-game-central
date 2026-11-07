@@ -89,3 +89,6 @@ test-results/
 .ralph/.next-prompt.md
 .ralph/scripts/ralph/node_modules/
 __pycache__/
+
+# Neo4j course: per-session lesson state (what was last sent, message log, Q&A)
+learn/state/
