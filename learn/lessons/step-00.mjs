@@ -319,34 +319,35 @@ export default {
       { syntax: 'u, g', meaning: 'Variables you refer to later in the query', sql: 'Table aliases' },
     ],
     checklist: [
-      { id: 'c0', text: 'Agent: add Neo4j to docker-compose.yml, the neo4j-driver package and the hello script (planned on the Changes tab; not done yet)', met: false },
-      { id: 'c1', text: 'You: start Neo4j with docker compose up -d neo4j (after the agent has added it)', met: false },
-      { id: 'c2', text: 'You: open Neo4j Browser at localhost:7474 and log in (neo4j / devpassword)', met: false },
-      { id: 'c3', text: 'You: run one CREATE and one MATCH in the Compare tab', met: false },
-      { id: 'c4', text: 'You: run npm run neo4j:hello in backend/ and read its output', met: false },
+      { id: 'c0', text: 'Agent: add Neo4j to docker-compose.yml, the neo4j-driver package and the hello script (applied with the Changes tab\'s button; not committed yet)', met: true },
+      { id: 'c1', text: 'You: start Neo4j with docker compose up -d neo4j (after the agent has added it)', met: true },
+      { id: 'c2', text: 'You: open Neo4j Browser at localhost:7474 and log in (neo4j / devpassword)', met: true },
+      { id: 'c3', text: 'You: run one CREATE and one MATCH in the Compare tab', met: true },
+      { id: 'c4', text: 'You: run npm run neo4j:hello in backend/ and read its output', met: true },
       { id: 'c5', text: 'You: score 3 / 3 and pass the written exercise', met: false },
     ],
     queries: [
       { id: 'create', title: '1 · Create', sql: "INSERT INTO users (display_name) VALUES ('Anna');", cypher: "CREATE (u:User {displayName: 'Anna'})\nRETURN u" },
       { id: 'filter', title: '2 · Filter', sql: 'SELECT display_name FROM users WHERE is_admin = true;', cypher: 'MATCH (u:User {isAdmin: true})\nRETURN u.displayName' },
       { id: 'join', title: '3 · Join vs. traverse', sql: 'SELECT u.display_name, g.date_time FROM users u JOIN game_registrations r ON r.user_id = u.id JOIN games g ON g.id = r.game_id WHERE g.id = 7;', cypher: 'MATCH (u:User)-[:PLAYS_IN]->(g:Game {id: 7})\nRETURN u.displayName, g.dateTime' },
+      { id: 'duplicates', title: '4 · Find duplicates (aggregate, then filter)', sql: 'SELECT display_name, count(*) AS n FROM users GROUP BY display_name HAVING count(*) > 1;', cypher: 'MATCH (u:User)\nWITH u.displayName AS name, count(*) AS n\nWHERE n > 1\nRETURN name, n' },
     ],
     result: {
-      title: 'Result · 1 · Create (not run yet: Neo4j is set up in step 0)',
+      title: 'Result · 2 · Filter (Neo4j ran for real; PostgreSQL could not)',
       rows: [
-        { c1: 'PostgreSQL', c2: 'INSERT 0 1 (one row added to users; the database picks id from its serial sequence)' },
-        { c1: 'Neo4j', c2: 'Added 1 label, created 1 node, set 1 property. Returns u: (:User {displayName: "Anna"})' },
+        { c1: 'Neo4j', c2: 'No rows. Your 2 User nodes (both Anna: one from npm run neo4j:hello, one from a CREATE) have only displayName, and a missing property is not false: {isAdmin: true} matches nothing.' },
+        { c1: 'PostgreSQL', c2: 'Not run. The server on localhost:5432 is not this project\'s: it has no volley_game_central database. docker compose up -d postgres would clash with it on port 5432.' },
       ],
-      source: 'What each database reports for this query, written by hand because Neo4j is not running yet. From step 0 on, Run on both runs it for real.',
-      graph: 'flowchart LR\n  u1(["User · displayName: Anna"])',
+      source: 'Neo4j: run by the agent just now against your local Neo4j. PostgreSQL: not run (see above).',
+      graph: 'flowchart LR\n  a1(["User · Anna"])\n  a2(["User · Anna"])\n  a1 ~~~ a2',
     },
     quiz1: [], quiz2: [], quiz3: [],
     exercise: { answer: '' },
     exerciseResult: {
-      verdict: 'Nothing to check yet', tone: 'warning',
-      text: 'The answer box was empty when you pressed Check (the click sent answer: ""). Write your Cypher above and press Check again. Until Neo4j is running in step 0, I check it by reading it rather than by running it.',
+      verdict: 'Correct', tone: 'success',
+      text: 'Your query is right: MATCH the pattern from users to game 7, RETURN only the property, ORDER BY the name. I ran it for real on Neo4j, inside a transaction where I first created game 7 with Chen, Anna and Bram, then rolled it back so your database is unchanged. It returned Anna, Bram, Chen, in that order. On your database as it is, it returns no rows: there are no Game nodes or PLAYS_IN relationships yet; step 2 decides how a registration is stored.',
     },
-    changesResult: {},
+    changesResult: {"verdict": "Applied", "tone": "success", "text": "Changed docker-compose.yml, backend/package.json, backend/scripts/neo4j-hello.ts on learn/neo4j-migration. npm install in backend/ updated its package-lock.json. Nothing is committed: review it in Roer's Changes tab."},
     diff: `diff --git a/docker-compose.yml b/docker-compose.yml
 --- a/docker-compose.yml
 +++ b/docker-compose.yml

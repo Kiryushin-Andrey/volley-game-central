@@ -13,12 +13,12 @@ and carries on. Update "Progress" below at the end of every step.
 
 | Step | Status | Notes |
 |------|--------|-------|
-| 0 · Hello, graph | lesson format done; **implementation not started** | Branch created, tooling moved into `learn/`. The lesson shows sample results and says so. |
-| 1–16 | not started | |
+| 0 · Hello, graph | **done** (2026-11-15) | Neo4j in docker-compose (7474/7687, neo4j/devpassword), neo4j-driver 5.28.1, `npm run neo4j:hello`. Open: the project's Postgres can't start, because another server holds localhost:5432 (no `volley_game_central` there), so "Run on both" runs Neo4j only. Decide: map Postgres to 5433, or stop the other server. |
+| 1 · Modelling workshop | in progress | |
+| 2–16 | not started | |
 
-Current step: **0**. Next action: add Neo4j to
-`docker-compose.yml`, add `neo4j-driver` and `backend/scripts/neo4j-hello.ts` (see the lesson's
-Changes tab), start Neo4j, then make "Run on both" and "Check my query" run for real.
+Current step: **1**. Next action: write the step 1 lesson (`learn/lessons/step-01.mjs`): map each table to the graph,
+and plan an ADR plus model diagram as its Changes patch, applied with the "Apply to working directory" button.
 
 ## The steps
 
@@ -50,7 +50,7 @@ Each area of the data gets a `STORAGE=postgres|neo4j` switch, and one contract t
 2. Implement the step's small change on this branch, as its own commit.
 3. Make the lesson live: Compare runs real queries, exercises are checked by running them.
 4. Stop. The person reviews and plays with the lesson; answer their clicks and questions.
-5. Update "Progress" above, and save the view with `save_ui` as `neo4j-step-NN`.
+5. Update "Progress" above and commit. (No `save_ui`: the A2UI Inspector and `send --full` bring a view back.)
 
 ## The tooling
 
