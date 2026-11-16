@@ -14,11 +14,12 @@ and carries on. Update "Progress" below at the end of every step.
 | Step | Status | Notes |
 |------|--------|-------|
 | 0 · Hello, graph | **done** (2026-11-15) | Neo4j in docker-compose (7474/7687, neo4j/devpassword), neo4j-driver 5.28.1, `npm run neo4j:hello`. Open: the project's Postgres can't start, because another server holds localhost:5432 (no `volley_game_central` there), so "Run on both" runs Neo4j only. Decide: map Postgres to 5433, or stop the other server. |
-| 1 · Modelling workshop | in progress | |
-| 2–16 | not started | |
+| 1 · Modelling workshop | **done** (2026-11-16) | ADR 1 `docs/adr/0001-neo4j-graph-model.md`: 8 labels, 15 relationship types, 6 rules. From the person's question: every link to a user points at the user, so `(:Registration)-[:REGISTERED_BY]->(:User)`. |
+| 2 · Relationship or node? | in progress | |
+| 3–16 | not started | |
 
-Current step: **1**. Next action: write the step 1 lesson (`learn/lessons/step-01.mjs`): map each table to the graph,
-and plan an ADR plus model diagram as its Changes patch, applied with the "Apply to working directory" button.
+Current step: **2**. Next action: write the step 2 lesson: build both shapes of a registration on throwaway
+sample data (each query runs in a transaction that is rolled back), compare the queries, and plan ADR 2.
 
 ## The steps
 

@@ -358,8 +358,13 @@ if (cmd === 'send') {
   console.log(messages.length ? `sent ${messages.length} message(s): ${messages.map((m) => Object.keys(m)[1]).join(', ')}` : 'view unchanged; Generative UI tab refreshed');
 } else if (cmd === 'action') {
   const content = readJson(files.sent, null) ?? lessonContent();
+  let clickedIn = null;
   for (const line of rest.join(' ').split('\n').filter(Boolean)) {
     const a = parseAction(line);
+    // A click on this view proves the view is on screen in that pane (it may have been put there by the
+    // A2UI Inspector rather than by us), so the next send can be an update rather than a full draw.
+    const pane = JSON.parse(line).pane;
+    if (a.surfaceId === lesson.surfaceId && typeof pane === 'string') clickedIn = pane;
     const ctx = JSON.stringify(a.context ?? {});
     addLog('UI → agent', 'action', `${a.name} from ${a.sourceComponentId}: ${ctx.length > 160 ? `${ctx.slice(0, 157)}…` : ctx}`, line.length, JSON.parse(line).message ?? JSON.parse(line));
     if (a.name === 'ask') {
@@ -369,7 +374,7 @@ if (cmd === 'send') {
     }
   }
   refreshTab(content);
-  save(content);
+  save(content, clickedIn ?? undefined);
   console.log('logged');
 } else if (cmd === 'answer') {
   const [key, ...words] = rest;
@@ -402,7 +407,7 @@ if (cmd === 'send') {
     const r = spawnSync('npm', ['install', '--no-audit', '--no-fund'], { cwd: path.join(repo, dir), encoding: 'utf8' });
     notes.push(r.status === 0 ? `npm install in ${dir}/ updated its package-lock.json.` : `npm install in ${dir}/ failed: ${(r.stderr || r.stdout).trim().split('\n').slice(-3).join(' ')}`);
   }
-  say('Applied', 'success', `Changed ${files.join(', ')} on ${branch}. ${notes.join(' ')} Nothing is committed: review it in Roer's Changes tab.`);
+  say('Applied', 'success', [`Changed ${files.join(', ')} on ${branch}.`, ...notes, 'Nothing is committed: review it in Roer\'s Changes tab.'].join(' '));
 } else if (cmd === 'backfill') {
   for (const e of JSON.parse(rest[0])) log.push({ n: String(log.length + 1), time: 'earlier', bytes: '', ...e });
   writeJson(files.log, log);
