@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ping-Pong — play &amp; how it works</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">🏓 Ping-Pong</div>
+    <nav class="tabs" role="tablist">
+      <button role="tab" id="tab-play" aria-controls="panel-play" aria-selected="true" data-tab="play">Play</button>
+      <button role="tab" id="tab-how" aria-controls="panel-how" aria-selected="false" data-tab="how">How it works</button>
+    </nav>
+  </header>
+
+  <!-- ===================== TAB 1: the game ===================== -->
+  <main id="panel-play" role="tabpanel" aria-labelledby="tab-play" class="panel">
+    <div class="toolbar">
+      <label>Mode
+        <select id="ctl-mode">
+          <option value="1p" selected>1 player vs computer</option>
+          <option value="2p">2 players, same device</option>
+        </select>
+      </label>
+      <label>Computer
+        <select id="ctl-difficulty">
+          <option value="easy">Easy</option>
+          <option value="normal" selected>Normal</option>
+          <option value="hard">Hard</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="ctl-sound" checked /> Sound</label>
+      <label class="check" title="Shows velocity, hit-boxes and where the AI is aiming"><input type="checkbox" id="ctl-debug" /> Debug overlay</label>
+      <button id="ctl-restart" class="btn">Restart</button>
+    </div>
+    <div class="court-wrap">
+      <canvas id="court" tabindex="0" aria-label="Ping-pong court"></canvas>
+    </div>
+    <p class="hint">First to 7 wins. <kbd>Space</kbd> start · <kbd>W</kbd>/<kbd>S</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> move · <kbd>P</kbd> pause · mouse / touch drag also works.
+      Hit the ball with the <b>edge</b> of your paddle for a steeper angle.</p>
+  </main>
+
+  <!-- ===================== TAB 2: explainer ===================== -->
+  <main id="panel-how" role="tabpanel" aria-labelledby="tab-how" class="panel doc" hidden>
+    <aside class="toc">
+      <b>On this page</b>
+      <a href="#sec-tldr">1. In one minute</a>
+      <a href="#sec-arch">2. The building blocks</a>
+      <a href="#sec-frame">3. One frame, step by step</a>
+      <a href="#sec-states">4. Game states</a>
+      <a href="#sec-bounce">5. Paddle bounce</a>
+      <a href="#sec-tunnel">6. Why sub-steps</a>
+      <a href="#sec-ai">7. The computer player</a>
+      <a href="#sec-review">8. Reviewing the PR</a>
+    </aside>
+    <div class="doc-body" id="doc-body"><!-- filled by explainer.js --></div>
+  </main>
+
+  <!-- Classic scripts (not ES modules) so the page also works when opened
+       directly from disk via file:// — no build step, no server needed. -->
+  <script src="src/physics.js"></script>
+  <script src="src/ai.js"></script>
+  <script src="src/input.js"></script>
+  <script src="src/render.js"></script>
+  <script src="src/sound.js"></script>
+  <script src="src/main.js"></script>
+  <script src="src/explainer.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>
