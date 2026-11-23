@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { BUNQ_API_URL } from './bunqConstants';
+import { logBunqError } from './bunqErrorLogger';
 
 /**
  * Fetches monetary accounts for a user using a session token
@@ -63,7 +64,7 @@ export async function fetchMonetaryAccounts(sessionToken: string, apiKeyName: st
 
     return accounts;
   } catch (error: any) {
-    console.error('Error fetching monetary accounts:', error.response?.data || error.message);
+    logBunqError('fetchMonetaryAccounts', error);
     return null;
   }
 }

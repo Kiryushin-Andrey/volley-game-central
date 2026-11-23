@@ -9,6 +9,7 @@ import { formatGameDate } from '../../utils/dateUtils';
 import { toEmailLocalPart } from './emailLocalPart';
 import type { BunqClientPort } from './bunqClientPort';
 import { liveBunqClientPort } from './bunqSessionService';
+import { logBunqError } from './bunqErrorLogger';
 
 type User = typeof users.$inferSelect;
 type Game = typeof games.$inferSelect;
@@ -119,15 +120,7 @@ export function createBunqPaymentRequestService(clientPort: BunqClientPort) {
             }
           );
         } catch (error: any) {
-          console.error('Error creating payment request:', {
-            message: error?.message,
-            response: error.response ? {
-              status: error.response.status,
-              statusText: error.response.statusText,
-              data: error.response.data
-            } : 'No response',
-            responseErrors: error.response?.data?.Error,
-          });
+          logBunqError('createPaymentRequest', error, { userId: adminUserId, gameId: game.id });
           return {
             success: false,
             paymentRequestUrl: '',
@@ -166,14 +159,8 @@ export function createBunqPaymentRequestService(clientPort: BunqClientPort) {
             paymentRequestUrl = requestInquiry?.bunqme_share_url;
           }
         } catch (detailsErr: any) {
-          console.error('Error fetching payment request details:', {
-            message: detailsErr?.message,
-            response: detailsErr?.response ? {
-              status: detailsErr.response.status,
-              statusText: detailsErr.response.statusText,
-              data: detailsErr.response.data
-            } : 'No response',
-            responseErrors: detailsErr.response?.data?.Error,
+          logBunqError('fetchPaymentRequestDetails', detailsErr, {
+            userId: adminUserId, gameId: game.id, paymentRequestId: paymentRequestIdStr,
           });
         }
 
@@ -209,7 +196,7 @@ export function createBunqPaymentRequestService(clientPort: BunqClientPort) {
           paymentRequestUrl
         };
       } catch (error) {
-        console.error('Error creating consolidated payment request:', error);
+        logBunqError('createConsolidatedPaymentRequest', error, { userId: adminUserId, gameId: game.id });
         return {
           success: false,
           paymentRequestUrl: '',
@@ -354,7 +341,7 @@ export function createBunqPaymentRequestService(clientPort: BunqClientPort) {
               errors.push(result.error);
             }
           } catch (error: any) {
-            console.error('Error creating payment request:', error);
+            logBunqError('createPaymentRequestForUser', error, { userId: adminUserId, gameId });
             errors.push(`Failed to create payment request for user ${userId}: ${error.message || 'Unknown error'}`);
           }
         }
@@ -384,7 +371,7 @@ export function createBunqPaymentRequestService(clientPort: BunqClientPort) {
           errors
         };
       } catch (error: any) {
-        console.error('Error creating payment requests:', error);
+        logBunqError('createPaymentRequests', error, { userId: adminUserId, gameId });
         return {
           success: false,
           requestsCreated: 0,
@@ -533,21 +520,7 @@ export function createBunqPaymentRequestService(clientPort: BunqClientPort) {
           }
         }
       } catch (error: any) {
-        console.error('Error in check payment request status API call:', {
-          message: error.message,
-          response: error.response ? {
-            status: error.response.status,
-            statusText: error.response.statusText,
-            data: error.response.data,
-            headers: error.response.headers ? Object.keys(error.response.headers) : 'No headers'
-          } : 'No response',
-          responseErrors: error.response?.data?.Error,
-          config: {
-            url: error.config?.url,
-            method: error.config?.method,
-            headers: error.config?.headers ? Object.keys(error.config.headers) : 'No headers'
-          }
-        });
+        logBunqError('checkPaymentRequestStatus', error, { userId: adminUserId, paymentRequestId });
       }
 
       return false;

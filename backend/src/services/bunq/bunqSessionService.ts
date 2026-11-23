@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { bunqCredentialsService, type BunqCredentials } from '../bunqCredentialsService';
 import { BUNQ_API_URL } from './bunqConstants';
 import type { BunqAuthenticatedClient, BunqClientParams, BunqClientPort } from './bunqClientPort';
+import { logBunqError } from './bunqErrorLogger';
 
 /**
  * Installs URL notification filters for webhooks (REQUEST category only)
@@ -47,7 +48,7 @@ export async function installWebhookFilters(
     await client.post(`/user/${bunqUserId}/notification-filter-url`, body);
     return { success: true, targetUrl };
   } catch (err: any) {
-    console.error('installWebhookFilters error:', err?.response?.data || err?.message || err);
+    logBunqError('installWebhookFilters', err, { userId });
     return { success: false };
   }
 }
@@ -102,7 +103,7 @@ export async function createInstallation(apiKey: string, apiKeyName: string): Pr
     console.error('Installation token not found in response');
     return null;
   } catch (error: any) {
-    console.error('Error creating installation:', error.response?.data || error.message);
+    logBunqError('createInstallation', error);
     return null;
   }
 }
@@ -143,7 +144,7 @@ export async function registerDevice(installationToken: string, apiKey: string, 
         }
       }
     }
-    console.error('Error registering device:', error.response?.data || error.message);
+    logBunqError('registerDevice', error);
     return false;
   }
 }
@@ -164,16 +165,6 @@ export async function createSession(installationToken: string, apiKey: string, p
     // Create signature using SHA256 algorithm and private key
     const signature = crypto.sign('sha256', Buffer.from(dataToSign), privateKey);
     const base64Signature = signature.toString('base64');
-
-    // Log the request details for debugging (without sensitive data)
-    console.log('Creating session with:', {
-      installationTokenLength: installationToken?.length,
-      apiKeyLength: apiKey?.length,
-      privateKeyLength: privateKey?.length,
-      dataToSign,
-      signatureLength: base64Signature?.length,
-      apiKeyName
-    });
 
     const client = axios.create({
       baseURL: BUNQ_API_URL,
@@ -200,15 +191,7 @@ export async function createSession(installationToken: string, apiKey: string, p
     console.error('Session token not found in response');
     return null;
   } catch (error: any) {
-    console.error('Error creating session:', {
-      message: error?.message,
-      response: error.response ? {
-        status: error.response.status,
-        statusText: error.response.statusText,
-        data: error.response.data
-      } : 'No response',
-      responseErrors: error.response?.data?.Error || error.response?.data
-    });
+    logBunqError('createSession', error);
     return null;
   }
 }
@@ -233,7 +216,7 @@ export async function isSessionTokenValid(sessionToken: string, apiKeyName: stri
 
     return response.status === 200;
   } catch (error: any) {
-    console.error('Session token validation failed:', error.response?.data || error.message);
+    logBunqError('validateSession', error);
     return false;
   }
 }
@@ -304,7 +287,7 @@ async function refreshTokens(userId: number, password: string, credentials: Bunq
       sessionToken
     };
   } catch (error: any) {
-    console.error('Error refreshing tokens:', error);
+    logBunqError('refreshTokens', error, { userId });
     return null;
   }
 }
@@ -364,7 +347,7 @@ export async function createBunqClient(params: BunqClientParams): Promise<BunqAu
       async (error) => {
         // Check if error is due to authentication issues (401 Unauthorized)
         if (error.response && error.response.status === 401) {
-          console.log('Bunq session token expired, refreshing tokens...');
+          logBunqError('refreshSessionAfterUnauthorized', error, { userId: params.userId });
 
           // Refresh tokens - at this point credentials should not be null
           if (!credentials) {
@@ -400,7 +383,7 @@ export async function createBunqClient(params: BunqClientParams): Promise<BunqAu
     if (error instanceof Error && error.message == 'Invalid password')
       throw error;
 
-    console.error('Error creating Bunq client:', error);
+    logBunqError('createBunqClient', error, { userId: params.userId });
     return null;
   }
 }
