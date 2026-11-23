@@ -10,6 +10,21 @@ IMAGE_NAME="andreykir/volleybot"
 TAG="1.5.0"
 BUILDER="mybuilder"
 PLATFORMS="linux/amd64,linux/arm64"
+NO_CACHE=false
+
+usage() {
+  echo "Usage: $0 [--no-cache]"
+  echo "  --no-cache  Build without using Docker's build cache."
+  echo "  -h, --help  Show this help message."
+}
+
+for arg in "$@"; do
+  case "$arg" in
+    --no-cache) NO_CACHE=true ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "Unknown argument: $arg" >&2; usage >&2; exit 1 ;;
+  esac
+done
 
 # Colors for terminal output
 GREEN='\033[0;32m'
@@ -107,7 +122,12 @@ fi
 
 # Step 3: Build and push the multi-architecture Docker image
 echo -e "${YELLOW}Step 3: Building and pushing multi-architecture image ${IMAGE_NAME}:${TAG}...${NC}"
-if docker buildx build --builder "${BUILDER}" --platform "${PLATFORMS}" -t "${IMAGE_NAME}:${TAG}" --push .; then
+BUILD_ARGS=(--builder "${BUILDER}" --platform "${PLATFORMS}" -t "${IMAGE_NAME}:${TAG}" --push)
+if [ "$NO_CACHE" = true ]; then
+  BUILD_ARGS+=(--no-cache)
+  echo -e "${YELLOW}Docker build cache disabled.${NC}"
+fi
+if docker buildx build "${BUILD_ARGS[@]}" .; then
   echo -e "${GREEN}Multi-architecture build and push successful!${NC}"
   echo -e "${GREEN}Process completed successfully!${NC}"
   echo -e "${YELLOW}Your image is now available at: ${GREEN}docker.io/${IMAGE_NAME}:${TAG}${NC}"
