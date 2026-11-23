@@ -45,13 +45,31 @@ const qa = readJson(files.qa, {});
 
 // ── building the view ──────────────────────────────────────────────────────
 
+/**
+ * Every diagram takes comments (the person asked for this). A Mermaid component that has no `notes` gets its own
+ * thread list at /diagramNotes/<id> and the event `diagramComment`; `comments: false` is removed.
+ */
+function withDiagramComments(components, dataModel) {
+  const notes = { ...(dataModel.diagramNotes ?? {}) };
+  const out = components.map((c) => {
+    if (c.component !== 'Mermaid') return c;
+    const { comments, ...rest } = c;
+    if (comments === false) console.error(`${c.id}: comments: false removed (every diagram takes comments)`);
+    if (rest.notes) return { commentEvent: 'diagramComment', ...rest };
+    notes[c.id] ??= [];
+    return { ...rest, notes: { path: `/diagramNotes/${c.id}` }, commentEvent: rest.commentEvent ?? 'diagramComment' };
+  });
+  return { components: out, dataModel: Object.keys(notes).length ? { ...dataModel, diagramNotes: notes } : dataModel };
+}
+
 function lessonContent() {
+  const lessonParts = withDiagramComments(lesson.components, lesson.dataModel);
   const base = [
-    ...lesson.components,
+    ...lessonParts.components,
     { id: 'tabs', component: 'Tabs', tabs: [...lesson.tabs, { title: 'Generative UI', child: 'a2-tab' }] },
     ...a2uiComponents(),
   ];
-  return { components: base, dataModel: lesson.dataModel };
+  return { components: base, dataModel: lessonParts.dataModel };
 }
 
 // ── the component tree, as nested Expandables ──────────────────────────────

@@ -1,0 +1,30 @@
+[
+  {
+    "id": "roster",
+    "title": "1 · The roster of game 7, in sign-up order",
+    "question": "Who plays, guests by their own name, oldest registration first. The everyday query.",
+    "cypherA": "MATCH (u:User)-[p:PLAYS_IN]->(:Game {id: 7})\nRETURN coalesce(p.guestName, u.displayName) AS player, p.paid AS paid\nORDER BY p.createdAt",
+    "cypherB": "MATCH (u:User)<-[:REGISTERED_BY]-(r:Registration)-[:FOR]->(:Game {id: 7})\nRETURN coalesce(r.guestName, u.displayName) AS player, r.paid AS paid\nORDER BY r.createdAt"
+  },
+  {
+    "id": "unpaid",
+    "title": "2 · Open payment requests for game 7",
+    "question": "Which registrations still have an unpaid payment request, and for how much. Something else has to point at the registration.",
+    "cypherA": "MATCH (pr:PaymentRequest {paid: false})\nMATCH (u:User)-[p:PLAYS_IN]->(:Game {id: 7})\nWHERE p.id = pr.registrationId\nRETURN coalesce(p.guestName, u.displayName) AS player, pr.amountCents AS cents",
+    "cypherB": "MATCH (pr:PaymentRequest {paid: false})-[:FOR]->(r:Registration)-[:FOR]->(:Game {id: 7}),\n      (r)-[:REGISTERED_BY]->(u:User)\nRETURN coalesce(r.guestName, u.displayName) AS player, pr.amountCents AS cents"
+  },
+  {
+    "id": "transfer",
+    "title": "3 · Anna's spot moves to Dana (a write, rolled back)",
+    "question": "A spot offer is taken: registration 101 now belongs to Dana. What happens to the registration itself, and can the offer still find it?",
+    "cypherA": "MATCH (anna:User {id: 1})-[p:PLAYS_IN {id: 101}]->(g:Game), (dana:User {id: 4})\nCREATE (dana)-[q:PLAYS_IN]->(g)\nSET q = properties(p)\nDELETE p\nWITH q\nMATCH (o:SpotOffer {registrationId: 101})\nRETURN q.id AS registration, o.id AS offer",
+    "cypherB": "MATCH (r:Registration {id: 101})-[old:REGISTERED_BY]->(:User), (dana:User {id: 4})\nDELETE old\nCREATE (r)-[:REGISTERED_BY]->(dana)\nWITH r\nMATCH (o:SpotOffer)-[:OFFERS]->(r)-[:REGISTERED_BY]->(now:User), (o)-[:OFFERED_BY]->(was:User)\nRETURN r.id AS registration, now.displayName AS nowPlaying, was.displayName AS offeredBy"
+  },
+  {
+    "id": "waitlist",
+    "title": "4 · Who plays and who waits",
+    "question": "Game 7 has room for 3. Split the registrations, in sign-up order, into playing and waitlist.",
+    "cypherA": "MATCH (g:Game {id: 7})<-[p:PLAYS_IN]-(u:User)\nWITH g, p, u ORDER BY p.createdAt\nWITH g, collect(coalesce(p.guestName, u.displayName)) AS everyone\nRETURN everyone[0..g.maxPlayers] AS playing, everyone[g.maxPlayers..] AS waitlist",
+    "cypherB": "MATCH (g:Game {id: 7})<-[:FOR]-(r:Registration)-[:REGISTERED_BY]->(u:User)\nWITH g, r, u ORDER BY r.createdAt\nWITH g, collect(coalesce(r.guestName, u.displayName)) AS everyone\nRETURN everyone[0..g.maxPlayers] AS playing, everyone[g.maxPlayers..] AS waitlist"
+  }
+]

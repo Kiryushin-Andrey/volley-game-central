@@ -18,8 +18,10 @@ and carries on. Update "Progress" below at the end of every step.
 | 2 · Relationship or node? | in progress | |
 | 3–16 | not started | |
 
-Current step: **2**. Next action: write the step 2 lesson: build both shapes of a registration on throwaway
-sample data (each query runs in a transaction that is rolled back), compare the queries, and plan ADR 2.
+Current step: **2**. The lesson is written and shown (`learn/lessons/step-02.mjs`, data and ADR text in `step-02/`).
+Next action: the person works through it. On "Run on both shapes" (event `runShapes` with id, cypherA, cypherB) run
+`node learn/lessons/step-02/run.mjs <id> --a '<cypherA>' --b '<cypherB>'`, then `send step-02`. Check the exercise with
+`node learn/sandbox.mjs learn/lessons/step-02/shape-b.cypher '<answer>'` (expected: Bram, Erik). Apply ADR 2 on request.
 
 ## The steps
 
@@ -67,6 +69,8 @@ Run from the repository root.
   - `apply <lesson>` applies the lesson's Changes patch (`dataModel.diff`) to the working tree when the person presses
     "Apply to working directory" (event `applyChanges`): `git apply --check`, `git apply`, then `npm install` where a
     `package.json` changed. It never commits. Put its JSON output in the lesson's `changesResult` and send.
+- `learn/sandbox.mjs <sample.cypher | -> '<query>' [--profile]` runs a query on throwaway sample data in a transaction that
+  is always rolled back, and prints `{columns, rows[, dbHits]}` or `{error}` as JSON. Use it to check exercises.
 - `learn/state/<lesson>/`: what was last sent (and to which pane), the message log, questions and answers. Ignored by git: it belongs to the sessions, not to the course.
 
 The **A2UI Inspector** extension (installed in Roer, source `~/.roer/extension-drafts/a2ui-inspector`)
@@ -81,6 +85,9 @@ back after Roer dropped it.
 - No `Card` (capped at 460 px) or `Modal` (480 px): use a `Column` with `align: stretch` and `Divider`s.
 - `Table` only for short values; it cuts cells to one line. For explanations, use templated item lists.
 - No key/value rows made of two Texts in a Row; stack them.
+- Every diagram takes comments. `a2ui.mjs` enforces it: a Mermaid without `notes` gets threads at `/diagramNotes/<its id>` and the
+  event `diagramComment`, and `comments: false` is removed. On a comment, add the person's thread (author "You") with your reply
+  to the lesson's notes for that diagram (`sourceComponentId` in the click says which), and send.
 - Mermaid diagrams wide and short: LR chains, subgraphs stacked with TB plus `~~~`, one-line labels, stadium shapes.
 - Minimal controls: an inline "?" pill (a one-option ChoicePicker chip toggling a `visible` area), with no title inside it.
 - In extensions: dropdowns (`Select`) to pick one item, plain-language labels rather than raw ids.

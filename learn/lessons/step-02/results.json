@@ -1,0 +1,54 @@
+{
+  "roster": {
+    "a": {
+      "text": "player, paid →   Anna, true   ·   Bram, false   ·   Erik, false   ·   Chen, true",
+      "hits": 22,
+      "ok": true
+    },
+    "b": {
+      "text": "player, paid →   Anna, true   ·   Bram, false   ·   Erik, false   ·   Chen, true",
+      "hits": 43,
+      "ok": true
+    },
+    "at": "2026-11-18T10:28:34.610Z"
+  },
+  "unpaid": {
+    "a": {
+      "text": "player, cents →   Bram, 750   ·   Erik, 750",
+      "hits": 50,
+      "ok": true
+    },
+    "b": {
+      "text": "player, cents →   Bram, 750   ·   Erik, 750",
+      "hits": 42,
+      "ok": true
+    },
+    "at": "2026-11-16T18:07:50.625Z"
+  },
+  "transfer": {
+    "a": {
+      "text": "registration, offer →   101, 901",
+      "hits": 50,
+      "ok": true
+    },
+    "b": {
+      "text": "registration, nowPlaying, offeredBy →   101, Dana, Anna",
+      "hits": 35,
+      "ok": true
+    },
+    "at": "2026-11-16T18:07:51.475Z"
+  },
+  "waitlist": {
+    "a": {
+      "text": "playing, waitlist →   [Anna, Bram, Erik], [Chen]",
+      "hits": 23,
+      "ok": true
+    },
+    "b": {
+      "text": "playing, waitlist →   [Anna, Bram, Erik], [Chen]",
+      "hits": 44,
+      "ok": true
+    },
+    "at": "2026-11-16T18:07:52.011Z"
+  }
+}
