@@ -178,7 +178,7 @@ describe('spot offer service', { concurrency: false }, () => {
     }
   });
 
-  it('walks waitlist with spacing, skips no-telegram, invite not required for accept', async () => {
+  it('walks waitlist with spacing, skips no-telegram, invite not required for accept', async (t) => {
     const host = await createUser('Walk Host', 'tg-walk-host');
     const noTg = await createUser('No Telegram');
     const first = await createUser('First Wait', 'tg-first');
@@ -221,6 +221,7 @@ describe('spot offer service', { concurrency: false }, () => {
       .where(eq(spotOfferInvites.spotOfferId, created.offer.id));
     assert.equal(invites2.length, 2);
 
+    const log = t.mock.method(console, 'log', () => {});
     // Eligible non-invitee (outsider) can accept during waitlist walk
     const accepted = await acceptSpotOffer({
       game,
@@ -261,6 +262,35 @@ describe('spot offer service', { concurrency: false }, () => {
       now: afterSpacing,
     });
     assert.equal(secondAccept.ok, false);
+    const ownerMessages = log.mock.calls
+      .map((call) => String(call.arguments[0]))
+      .filter((message) => message.includes('Telegram DM to tg-walk-host '));
+    assert.equal(ownerMessages.length, 1);
+    assert.match(ownerMessages[0], /Another player took your spot/);
+    assert.match(ownerMessages[0], /You're off the roster/);
+  });
+
+  it("texts the owner when a guest's public spot is taken and the owner has only a phone number", async (t) => {
+    const host = await createUser('Guest Host');
+    await db.update(users).set({ phoneNumber: '+15555550123' }).where(eq(users.id, host.id));
+    const claimer = await createUser('Claimer', 'tg-claimer');
+    const game = await createGame(host.id, 2);
+    await seedRegistration(game.id, host.id, BEFORE_DEADLINE);
+    await seedRegistration(game.id, host.id, BEFORE_DEADLINE, 'Alex');
+    const offer = await createSpotOffer({ game, userId: host.id, guestName: 'Alex', now: WITHIN_PUBLIC });
+    assert.ok(offer.ok);
+
+    const log = t.mock.method(console, 'log', () => {});
+    const result = await acceptSpotOffer({
+      game, offerId: offer.offer.id, acceptorUserId: claimer.id, now: WITHIN_PUBLIC,
+    });
+    assert.ok(result.ok);
+    const ownerMessages = log.mock.calls
+      .map((call) => String(call.arguments[0]))
+      .filter((message) => message.includes('SMS to +15555550123:'));
+    assert.equal(ownerMessages.length, 1);
+    assert.match(ownerMessages[0], /Another player took your guest's spot/);
+    assert.match(ownerMessages[0], /Your guest is off the roster/);
   });
 
   it('rejects accept when level restrictions block self-registration', async (t) => {

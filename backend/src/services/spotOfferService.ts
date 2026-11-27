@@ -587,60 +587,50 @@ export async function acceptSpotOffer(
       });
     }
 
-    // Attach cleanup for after-transaction (drizzle tx callback can't easily defer).
-    (fulfillCleanupQueue as TelegramCleanupTarget[]).push(...cleanup);
-
     return {
       ok: true as const,
+      cleanup,
+      guestSpot: offeredReg.guestName != null,
       offer: fulfilled,
       registrationId: offer.registrationId,
       preservedCreatedAt: updatedReg?.createdAt ?? preservedCreatedAt,
     };
   }).then(async (result) => {
-    // Drain cleanup queue for this accept (best-effort; never roll back fulfill).
-    const pending = fulfillCleanupQueue.splice(0, fulfillCleanupQueue.length);
-    await bestEffortDeleteMessages(pending);
-
-    if (result.ok) {
-      try {
-        const formattedDate = formatGameDate(new Date(game.dateTime));
-        const [offerer] = await db
-          .select()
-          .from(users)
-          .where(eq(users.id, result.offer.offererUserId))
-          .limit(1);
-        const [replacer] = await db
-          .select()
-          .from(users)
-          .where(eq(users.id, acceptorUserId))
-          .limit(1);
-        if (offerer) {
-          await notifyUser(
-            offerer,
-            `✅ Your offered spot for the volleyball game on <b>${formattedDate}</b> was taken. Thanks!`,
-            game.id,
-            false,
-          );
-        }
-        if (replacer) {
-          await notifyUser(
-            replacer,
-            `🎉 You took an offered spot for the volleyball game on <b>${formattedDate}</b>. See you there! 🏐`,
-            game.id,
-            false,
-          );
-        }
-      } catch (err) {
-        console.error('Fulfill notifications failed:', err);
+    if (!result.ok) return result;
+    const { cleanup, guestSpot, ...accepted } = result;
+    try {
+      const formattedDate = formatGameDate(new Date(game.dateTime));
+      const recipients = await db
+        .select()
+        .from(users)
+        .where(inArray(users.id, [accepted.offer.offererUserId, acceptorUserId]));
+      const offerer = recipients.find((user) => user.id === accepted.offer.offererUserId);
+      const replacer = recipients.find((user) => user.id === acceptorUserId);
+      if (offerer) {
+        const spot = guestSpot ? "your guest's spot" : 'your spot';
+        const attendance = guestSpot ? 'Your guest is off the roster.' : "You're off the roster.";
+        await notifyUser(
+          offerer,
+          `✅ Another player took ${spot} for the volleyball game on <b>${formattedDate}</b>. ${attendance}`,
+          game.id,
+          'fallback',
+        );
       }
+      if (replacer) {
+        await notifyUser(
+          replacer,
+          `🎉 You took an offered spot for the volleyball game on <b>${formattedDate}</b>. See you there! 🏐`,
+          game.id,
+          false,
+        );
+      }
+    } catch (err) {
+      console.error('Fulfill notifications failed:', err);
     }
-
-    return result;
+    await bestEffortDeleteMessages(cleanup);
+    return accepted;
   });
 }
-
-/** Module-level queue drained after accept transaction commits. */
-const fulfillCleanupQueue: TelegramCleanupTarget[] = [];
 
 export async function transitionOfferToPublic(
   offerId: number,

@@ -29,18 +29,20 @@ function htmlToSms(message: string): string {
 
 /**
  * Notify a user via Telegram when possible, otherwise via SMS if phone number is present.
+ * Use 'fallback' to also try SMS after a failed Telegram delivery.
  * Returns the channel used.
  */
 export async function notifyUser(
   user: NotifiableUser,
   message: string,
   gameId?: number,
-  allowSms?: boolean
+  allowSms?: boolean | 'fallback'
 ): Promise<NotifyChannel> {
   try {
     if (user.telegramId) {
-      await sendTelegramNotification(user.telegramId, message, gameId);
-      return 'telegram';
+      const sent = await sendTelegramNotification(user.telegramId, message, gameId);
+      if (sent) return 'telegram';
+      if (allowSms !== 'fallback') return 'none';
     }
     const smsAllowed = allowSms !== false; // default: true
     if (smsAllowed && user.phoneNumber) {
