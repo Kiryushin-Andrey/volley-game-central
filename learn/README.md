@@ -15,13 +15,13 @@ and carries on. Update "Progress" below at the end of every step.
 |------|--------|-------|
 | 0 · Hello, graph | **done** (2026-11-15) | Neo4j in docker-compose (7474/7687, neo4j/devpassword), neo4j-driver 5.28.1, `npm run neo4j:hello`. Open: the project's Postgres can't start, because another server holds localhost:5432 (no `volley_game_central` there), so "Run on both" runs Neo4j only. Decide: map Postgres to 5433, or stop the other server. |
 | 1 · Modelling workshop | **done** (2026-11-16) | ADR 1 `docs/adr/0001-neo4j-graph-model.md`: 8 labels, 15 relationship types, 6 rules. From the person's question: every link to a user points at the user, so `(:Registration)-[:REGISTERED_BY]->(:User)`. |
-| 2 · Relationship or node? | in progress | |
+| 2 · Relationship or node? | ADR 2 applied (2026-11-29); exercises still open | `docs/adr/0002-registration-is-a-node.md`: both shapes measured (db hits), a registration stays a node. |
 | 3–16 | not started | |
 
-Current step: **2**. The lesson is written and shown (`learn/lessons/step-02.mjs`, data and ADR text in `step-02/`).
-Next action: the person works through it. On "Run on both shapes" (event `runShapes` with id, cypherA, cypherB) run
-`node learn/lessons/step-02/run.mjs <id> --a '<cypherA>' --b '<cypherB>'`, then `send step-02`. Check the exercise with
-`node learn/sandbox.mjs learn/lessons/step-02/shape-b.cypher '<answer>'` (expected: Bram, Erik). Apply ADR 2 on request.
+Current step: **2**, nearly done. ADR 2 is applied. Next action: the person finishes the lesson (checklist, exercise:
+`node learn/sandbox.mjs learn/lessons/step-02/shape-b.cypher '<answer>'`, expected Bram, Erik). Then step 3: first confirm
+D1 and resolve D2 (see `learn/PLAN.md`). On "Run on both shapes" (event `runShapes`), run
+`node learn/lessons/step-02/run.mjs <id> --a '<cypherA>' --b '<cypherB>'`, then `send step-02`.
 
 ## The steps
 
@@ -45,10 +45,16 @@ Next action: the person works through it. On "Run on both shapes" (event `runSha
 | 15 | Cutover | STORAGE=neo4j default, CI/E2E on Neo4j, Drizzle removed | Test infrastructure |
 | 16 | Bonus: graph-native features | Read-only endpoints | Variable-length paths, shortestPath |
 
-Each area of the data gets a `STORAGE=postgres|neo4j` switch, and one contract test suite runs against both.
+**`learn/PLAN.md` has a brief for every step** (goal, files, Cypher concepts, the A2UI idea it introduces, the lesson,
+and what it needs and promises) plus the decisions that shape the plan. Read the current step's brief before writing
+its lesson, and update the briefs when a step turns out differently.
+
+One `STORAGE=postgres|neo4j` switch for the whole backend (PLAN.md, D1); each repository has one contract test suite
+that runs against both.
 
 ## How a step goes
 
+0. Read the step's brief in `learn/PLAN.md`; write `learn/lessons/step-NN.mjs` from it if it does not exist yet.
 1. Show the step's lesson: `node learn/a2ui.mjs send step-NN --full`.
 2. Implement the step's small change on this branch, as its own commit.
 3. Make the lesson live: Compare runs real queries, exercises are checked by running them.
@@ -71,6 +77,10 @@ Run from the repository root.
     `package.json` changed. It never commits. Put its JSON output in the lesson's `changesResult` and send.
 - `learn/sandbox.mjs <sample.cypher | -> '<query>' [--profile]` runs a query on throwaway sample data in a transaction that
   is always rolled back, and prints `{columns, rows[, dbHits]}` or `{error}` as JSON. Use it to check exercises.
+- `learn/playground.sh up|reset|down`: two extra Neo4j servers (compose profile `playground`) holding step 2's shapes,
+  for the person to explore by hand. Shape A (relationship) at http://localhost:7475 (bolt 7688), shape B (node) at
+  http://localhost:7476 (bolt 7689), neo4j / devpassword. `reset` reloads the sample data. Community edition has one user
+  database per server, hence one server per shape.
 - `learn/state/<lesson>/`: what was last sent (and to which pane), the message log, questions and answers. Ignored by git: it belongs to the sessions, not to the course.
 
 The **A2UI Inspector** extension (installed in Roer, source `~/.roer/extension-drafts/a2ui-inspector`)

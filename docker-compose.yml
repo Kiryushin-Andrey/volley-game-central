@@ -30,6 +30,52 @@ services:
       timeout: 10s
       retries: 10
 
+  # Course playground (learn/playground.sh): step 2's shape A, a registration as a relationship (:User)-[:PLAYS_IN]->(:Game).
+  # Only starts with --profile playground. Community edition has one user database per server, hence one server per shape.
+  neo4j-shape-a:
+    image: neo4j:5.26-community
+    profiles: ["playground"]
+    environment:
+      NEO4J_AUTH: neo4j/devpassword
+      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_pagecache_size: 128m
+      NEO4J_server_http_advertised__address: localhost:7475
+      NEO4J_server_bolt_advertised__address: localhost:7688
+    ports:
+      - "7475:7474"
+      - "7688:7687"
+    volumes:
+      - neo4j_shape_a:/data
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p devpassword 'RETURN 1'"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  # Course playground (learn/playground.sh): step 2's shape B, a registration as a node (:Registration), as in ADR 1.
+  # Only starts with --profile playground. Community edition has one user database per server, hence one server per shape.
+  neo4j-shape-b:
+    image: neo4j:5.26-community
+    profiles: ["playground"]
+    environment:
+      NEO4J_AUTH: neo4j/devpassword
+      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_pagecache_size: 128m
+      NEO4J_server_http_advertised__address: localhost:7476
+      NEO4J_server_bolt_advertised__address: localhost:7689
+    ports:
+      - "7476:7474"
+      - "7689:7687"
+    volumes:
+      - neo4j_shape_b:/data
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p devpassword 'RETURN 1'"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
 volumes:
   postgres_data:
   neo4j_data:
+  neo4j_shape_a:
+  neo4j_shape_b:

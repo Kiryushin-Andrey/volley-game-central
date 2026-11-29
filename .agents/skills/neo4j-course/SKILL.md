@@ -8,7 +8,7 @@ description: Resume the step-by-step Neo4j course (migrating volley-game-central
 The course lives in `learn/` on the branch `learn/neo4j-migration`. Its `learn/README.md` is the source of truth: the plan, the
 current step and its next action, how a step goes, the tooling, and the person's UI rules.
 
-1. Check that `learn/neo4j-migration` is checked out (if not, say so and ask before switching). Read `learn/README.md` in full, and the memory note on the course if there is one.
+1. Check that `learn/neo4j-migration` is checked out (if not, say so and ask before switching). Read `learn/README.md` in full, the current step's brief in `learn/PLAN.md` (and its "Decisions"), and the memory note on the course if there is one.
 2. Show the current step's lesson in this session's panel:
    `node learn/a2ui.mjs send step-NN --full -m "Lesson shown in a new session"`
    (NN is the README's current step, two digits). This session's panel starts empty, so it must be `--full`.
