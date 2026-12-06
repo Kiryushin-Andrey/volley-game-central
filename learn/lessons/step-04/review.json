@@ -1,0 +1,14 @@
+{
+  "n-driver": {
+    "state": "ok"
+  },
+  "n-test": {
+    "state": "ok"
+  },
+  "n-read": {
+    "state": "ok"
+  },
+  "n-session": {
+    "state": "ok"
+  }
+}

@@ -17,12 +17,13 @@ and carries on. Update "Progress" below at the end of every step.
 | 1 · Modelling workshop | **done** (2026-11-16) | ADR 1 `docs/adr/0001-neo4j-graph-model.md`: 8 labels, 15 relationship types, 6 rules. From the person's question: every link to a user points at the user, so `(:Registration)-[:REGISTERED_BY]->(:User)`. |
 | 2 · Relationship or node? | **done** (2026-11-30; moved on with the exercise open) | `docs/adr/0002-registration-is-a-node.md`: both shapes measured (db hits), a registration stays a node. |
 | 3 · The repository seam | refactor applied and committed (2026-12-06); 3 review notes and the quizzes still open | `UserRepository` port, `pgUserRepository`, one `STORAGE` switch (D1); 4 files rewired; tsc ✓, 67/67 tests before and after. Postgres moved to 15432 (D2). |
-| 4–16 | not started | |
+| 4 · Driver fundamentals | **done** (2026-12-06) | `backend/src/neo4j/`: one lazy driver, `read`/`write` over transaction functions, mappers for the float, 64-bit integer and UTC traps (plus invalid dates, from the person's playground try); 72/72 tests. |
+| 5 · Schema without migrations | in progress | |
+| 6–16 | not started | |
 
-Current step: **3**, nearly done. The refactor is applied and committed (tsc ✓, 67/67, `STORAGE=neo4j` stops startup).
-Open: the person's last review notes (on a `reviewNote` event, record it in `learn/lessons/step-03/review.json` and send) and
-the quizzes. Then step 4 (driver fundamentals, see `learn/PLAN.md`). Patches: `git diff --src-prefix=a/ --dst-prefix=b/`
-(this git config uses mnemonic prefixes). Tests: in `backend/`, `set -a; . ./.env; set +a; npm test` (Postgres on 15432).
+Current step: **5**. Next action: write the step 5 lesson from its brief in `learn/PLAN.md` (constraints and indexes,
+applied idempotently). Check every statement on the local Community edition first: node keys and existence constraints are
+Enterprise-only.
 
 ## The steps
 

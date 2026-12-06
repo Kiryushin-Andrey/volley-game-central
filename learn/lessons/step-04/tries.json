@@ -1,0 +1,42 @@
+[
+  {
+    "kind": "null",
+    "input": "9007199254740995",
+    "rawType": "NULL",
+    "rawBack": "null",
+    "mappedType": "NULL",
+    "mappedBack": "null"
+  },
+  {
+    "kind": "date",
+    "input": "9007199254740993",
+    "rawType": "error",
+    "rawBack": "Standard date expected to be valid JavaScript Date but its time was NaN: null",
+    "mappedType": "refused",
+    "mappedBack": "invalid Date (its time is NaN), e.g. from new Date() of text that is not a date"
+  },
+  {
+    "kind": "number",
+    "input": "9007199254740993",
+    "rawType": "FLOAT NOT NULL",
+    "rawBack": "number 9007199254740992",
+    "mappedType": "refused",
+    "mappedBack": "not a safe integer: 9007199254740992"
+  },
+  {
+    "kind": "number",
+    "input": "124",
+    "rawType": "FLOAT NOT NULL",
+    "rawBack": "number 124",
+    "mappedType": "INTEGER NOT NULL",
+    "mappedBack": "number 124"
+  },
+  {
+    "kind": "int",
+    "input": "9007199254740993",
+    "rawType": "INTEGER NOT NULL",
+    "rawBack": "Integer 9007199254740992",
+    "mappedType": "refused",
+    "mappedBack": "not a safe integer: 9007199254740992"
+  }
+]

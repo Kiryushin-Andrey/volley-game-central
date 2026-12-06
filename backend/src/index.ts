@@ -1,5 +1,6 @@
 /// <reference path="./types/express.d.ts" />
 import 'dotenv/config';
+import { closeDriver } from './neo4j/driver';
 import express from 'express';
 import cors from 'cors';
 import userRoutes from './routes/users';
@@ -81,12 +82,14 @@ app.listen(PORT, () => {
 // Start Telegram bot explicitly (not on telegramService import)
 launchBot();
 
-// Handle shutdown - bot shutdown is handled in telegramService.ts
-process.on('SIGTERM', () => {
-  process.exit();
-});
+// Handle shutdown - bot shutdown is handled in telegramService.ts.
+// Close the Neo4j driver first (a no-op unless something used Neo4j), so open sessions finish cleanly.
+function shutdown() {
+  closeDriver()
+    .catch((err) => console.error('Error closing the Neo4j driver:', err))
+    .finally(() => process.exit());
+}
 
-process.on('SIGINT', () => {
-  process.exit();
-});
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
 
