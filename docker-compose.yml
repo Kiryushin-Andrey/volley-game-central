@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: volley_game_central
     ports:
-      - "5432:5432"
+      - "15432:5432"   # host 15432: other projects hold 5432 and 5433 locally (learn/PLAN.md, D2)
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:

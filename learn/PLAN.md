@@ -14,7 +14,7 @@ Every brief names:
 
 ## Decisions that shape the plan
 
-- **D1. One storage switch, not one per area** (proposed 2026-11-29; confirm in step 3). The old idea of a
+- **D1. One storage switch, not one per area** (decided 2026-11-30 by the person). The old idea of a
   `STORAGE` switch per area of the data cannot work: `routes/games.ts`, `registrationService.ts`, `unpaidService.ts`
   and `telegramService.ts` join users, games, registrations, payments and admins in single queries, and a query cannot
   join Postgres rows to Neo4j nodes. So: one `STORAGE=postgres|neo4j` for the whole backend. Repositories are shaped by
@@ -22,9 +22,11 @@ Every brief names:
   joins natively: SQL joins in Postgres, traversals in Neo4j. Each step proves its repository with a contract test
   suite run against both databases. The app runs end to end on Neo4j once the last repository exists (step 13), and
   for real after the data migration (step 14).
-- **D2. The project's Postgres must run** (open since step 0). Another server holds `localhost:5432` without the
-  `volley_game_central` database. Before step 3's contract tests: map the compose Postgres to 5433 (compose file and
-  `backend/.env`), unless the person stops the other server.
+- **D2. The project's Postgres runs on host port 15432** (decided 2026-11-30 as 5433; moved 2026-12-06 because another
+  project's containers took 5433 as well). Other servers hold `localhost:5432` and `5433`.
+  `docker-compose.yml` maps Postgres to 15432; `backend/.env` (local, ignored) and `backend/.env.example` say
+  `POSTGRES_PORT=15432`; `backend/scripts/run-unit-tests.sh` defaults to 15432. CI is unchanged: it sets 5432 itself, and the
+  E2E script keeps its 5432 default. Run tests with `set -a; . backend/.env; set +a; npm test` (baseline: 67 passing).
 - **D3. Lessons run on sample data first.** Exercises and Compare queries run with `learn/sandbox.mjs` on throwaway data
   in a transaction that is rolled back. The person's database only changes when a step's code (or the ETL) writes to it.
 

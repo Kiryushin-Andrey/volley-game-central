@@ -1,13 +1,11 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { validate } from '@telegram-apps/init-data-node';
-import { db } from '../db';
-import { users } from '../db/schema';
-import { eq } from 'drizzle-orm';
 import { isDevMode } from '../utils/devMode';
-import type { InferSelectModel } from 'drizzle-orm';
+import { userRepository, type User, type UserRepository, type TelegramProfileFields } from '../repositories';
 
-export type AuthUser = InferSelectModel<typeof users>;
+export type AuthUser = User;
+export type { TelegramProfileFields };
 
 /** Claims extracted from a validated Telegram WebApp initData payload. */
 export interface TelegramUserClaims {
@@ -18,26 +16,11 @@ export interface TelegramUserClaims {
   photo_url?: string;
 }
 
-export type TelegramProfileFields = {
-  telegramId: string;
-  displayName: string;
-  telegramUsername: string | null;
-  avatarUrl: string | null;
-};
-
 /**
- * Persistence port for auth middleware.
+ * Persistence port for auth middleware: the sign-in part of UserRepository.
  * Proof (initData / JWT validation) never calls this; provisioning does.
  */
-export interface AuthUserStore {
-  findById(userId: number): Promise<AuthUser | null>;
-  findByTelegramId(telegramId: string): Promise<AuthUser | null>;
-  updateTelegramProfile(
-    telegramId: string,
-    fields: Omit<TelegramProfileFields, 'telegramId'>,
-  ): Promise<AuthUser>;
-  insertTelegramUser(fields: TelegramProfileFields): Promise<AuthUser>;
-}
+export type AuthUserStore = Pick<UserRepository, 'findById' | 'findByTelegramId' | 'updateTelegramProfile' | 'insertTelegramUser'>;
 
 export function displayNameFromTelegramClaims(tu: TelegramUserClaims): string {
   const hasFirst = !!tu.first_name && tu.first_name.trim().length > 0;
@@ -108,41 +91,6 @@ export async function provisionTelegramUser(
   return store.insertTelegramUser({ telegramId, ...profile });
 }
 
-export const dbAuthUserStore: AuthUserStore = {
-  async findById(userId) {
-    const rows = await db.select().from(users).where(eq(users.id, userId)).limit(1);
-    return rows[0] || null;
-  },
-  async findByTelegramId(telegramId) {
-    const rows = await db.select().from(users).where(eq(users.telegramId, telegramId)).limit(1);
-    return rows[0] || null;
-  },
-  async updateTelegramProfile(telegramId, fields) {
-    const [updated] = await db
-      .update(users)
-      .set({
-        displayName: fields.displayName,
-        avatarUrl: fields.avatarUrl,
-        telegramUsername: fields.telegramUsername,
-      })
-      .where(eq(users.telegramId, telegramId))
-      .returning();
-    return updated;
-  },
-  async insertTelegramUser(fields) {
-    const [created] = await db
-      .insert(users)
-      .values({
-        telegramId: fields.telegramId,
-        displayName: fields.displayName,
-        telegramUsername: fields.telegramUsername,
-        avatarUrl: fields.avatarUrl,
-      })
-      .returning();
-    return created;
-  },
-};
-
 export type AuthMiddlewareDeps = {
   store: AuthUserStore;
   botToken?: string;
@@ -211,4 +159,4 @@ export function createAuthMiddleware(deps: AuthMiddlewareDeps) {
   };
 }
 
-export const authMiddleware = createAuthMiddleware({ store: dbAuthUserStore });
+export const authMiddleware = createAuthMiddleware({ store: userRepository });

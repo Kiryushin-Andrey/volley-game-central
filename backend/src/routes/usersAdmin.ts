@@ -1,8 +1,5 @@
 import { Router } from 'express';
-import { db } from '../db';
-import { users } from '../db/schema';
-import { eq, or, ilike } from 'drizzle-orm';
-import type { InferSelectModel } from 'drizzle-orm';
+import { userRepository } from '../repositories';
 import { getUserUnpaidItems } from '../services/unpaidService';
 import { notifyUser } from '../services/notificationService';
 import { formatGameDateShort } from '../utils/dateUtils';
@@ -19,20 +16,7 @@ router.get('/search', async (req, res) => {
       return res.status(400).json({ error });
     }
 
-    const searchTerm = `%${query.toLowerCase()}%`;
-
-    const results = await db
-      .select({
-        id: users.id,
-        displayName: users.displayName,
-        telegramUsername: users.telegramUsername,
-        telegramId: users.telegramId,
-        avatarUrl: users.avatarUrl,
-        blockReason: users.blockReason,
-      })
-      .from(users)
-      .where(or(ilike(users.displayName, searchTerm), ilike(users.telegramUsername, searchTerm)))
-      .execute();
+    const results = await userRepository.search(query);
 
     res.json(results);
   } catch (error) {
@@ -58,16 +42,7 @@ router.post('/id/:userId/block', async (req, res) => {
       return res.status(400).json({ error: 'Reason is required' });
     }
 
-    const updatedResult = await db
-      .update(users)
-      .set({ 
-        blockReason: reason.trim(),
-        blockedById: req.user.id
-      })
-      .where(eq(users.id, userId))
-      .returning() as InferSelectModel<typeof users>[];
-
-    const updated = updatedResult[0];
+    const updated = await userRepository.block(userId, reason.trim(), req.user.id);
     if (!updated) {
       return res.status(404).json({ error: 'User not found' });
     }
@@ -88,16 +63,7 @@ router.delete('/id/:userId/block', async (req, res) => {
       return res.status(400).json({ error: 'Invalid userId' });
     }
 
-    const updatedResult = await db
-      .update(users)
-      .set({ 
-        blockReason: null,
-        blockedById: null
-      })
-      .where(eq(users.id, userId))
-      .returning() as InferSelectModel<typeof users>[];
-
-    const updated = updatedResult[0];
+    const updated = await userRepository.unblock(userId);
     if (!updated) {
       return res.status(404).json({ error: 'User not found' });
     }
@@ -132,8 +98,8 @@ router.post('/id/:userId/payment-reminder', async (req, res) => {
       return res.status(400).json({ error: 'Invalid userId' });
     }
 
-    const targetUsers = await db.select().from(users).where(eq(users.id, userId));
-    if (targetUsers.length === 0) {
+    const targetUser = await userRepository.findById(userId);
+    if (!targetUser) {
       return res.status(404).json({ error: 'User not found' });
     }
 
@@ -154,7 +120,7 @@ router.post('/id/:userId/payment-reminder', async (req, res) => {
     }
 
     const message = lines.join('\n');
-    await notifyUser(targetUsers[0], message);
+    await notifyUser(targetUser, message);
 
     return res.json({ success: true, message: 'Reminder sent', remindersSent: 1, items: items.length });
   } catch (error) {
@@ -171,8 +137,8 @@ router.get('/id/:userId', async (req, res) => {
       return res.status(400).json({ error: 'Invalid userId' });
     }
 
-    const [user] = await db.select().from(users).where(eq(users.id, userId));
-    
+    const user = await userRepository.findById(userId);
+
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }

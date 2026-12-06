@@ -1,27 +1,10 @@
 import { Router } from 'express';
-import { db } from '../db';
-import { users } from '../db/schema';
-import { eq } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
+import { userRepository, type PlayerLevelUser } from '../repositories';
 import { compareUsersForPlayerLevelsList, parsePlayerLevel } from '../domain/playerLevel';
 
 const router = Router();
-const levelSetter = alias(users, 'levelSetter');
 
-type PlayerLevelUserRow = {
-  id: number;
-  displayName: string;
-  telegramUsername: string | null;
-  telegramId: string | null;
-  avatarUrl: string | null;
-  blockReason: string | null;
-  phoneNumber: string | null;
-  playerLevel: string | null;
-  playerLevelSetById: number | null;
-  setterDisplayName: string | null;
-};
-
-function toAdminUserRow(row: PlayerLevelUserRow) {
+function toAdminUserRow(row: PlayerLevelUser) {
   const level = row.playerLevel ? parsePlayerLevel(row.playerLevel) : null;
   const playerLevelSetBy =
     level && row.playerLevelSetById && row.setterDisplayName
@@ -40,35 +23,9 @@ function toAdminUserRow(row: PlayerLevelUserRow) {
   };
 }
 
-const adminUserSelect = {
-  id: users.id,
-  displayName: users.displayName,
-  telegramUsername: users.telegramUsername,
-  telegramId: users.telegramId,
-  avatarUrl: users.avatarUrl,
-  blockReason: users.blockReason,
-  phoneNumber: users.phoneNumber,
-  playerLevel: users.playerLevel,
-  playerLevelSetById: users.playerLevelSetById,
-  setterDisplayName: levelSetter.displayName,
-};
-
-async function fetchAdminUserRow(userId: number): Promise<PlayerLevelUserRow | undefined> {
-  const rows = await db
-    .select(adminUserSelect)
-    .from(users)
-    .leftJoin(levelSetter, eq(users.playerLevelSetById, levelSetter.id))
-    .where(eq(users.id, userId))
-    .limit(1);
-  return rows[0];
-}
-
 router.get('/users', async (_req, res) => {
   try {
-    const rows = await db
-      .select(adminUserSelect)
-      .from(users)
-      .leftJoin(levelSetter, eq(users.playerLevelSetById, levelSetter.id));
+    const rows = await userRepository.listWithPlayerLevels();
 
     const mapped = rows.map(toAdminUserRow);
     mapped.sort(compareUsersForPlayerLevelsList);
@@ -86,7 +43,7 @@ router.get('/users/:userId', async (req, res) => {
       return res.status(400).json({ error: 'Invalid userId' });
     }
 
-    const row = await fetchAdminUserRow(userId);
+    const row = await userRepository.findWithPlayerLevel(userId);
     if (!row) {
       return res.status(404).json({ error: 'User not found' });
     }
@@ -119,21 +76,12 @@ router.patch('/users/:userId', async (req, res) => {
       return res.status(400).json({ error: 'Invalid playerLevel' });
     }
 
-    const updated = await db
-      .update(users)
-      .set({
-        playerLevel,
-        playerLevelSetById: req.user.id,
-        playerLevelSetAt: new Date(),
-      })
-      .where(eq(users.id, userId))
-      .returning({ id: users.id });
-
-    if (!updated.length) {
+    const updated = await userRepository.setPlayerLevel(userId, playerLevel, req.user.id, new Date());
+    if (!updated) {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    const row = await fetchAdminUserRow(userId);
+    const row = await userRepository.findWithPlayerLevel(userId);
     if (!row) {
       return res.status(404).json({ error: 'User not found' });
     }

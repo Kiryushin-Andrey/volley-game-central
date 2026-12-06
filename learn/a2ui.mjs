@@ -323,7 +323,7 @@ function jsonDiff(before, after) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'a2ui-'));
   fs.writeFileSync(path.join(dir, 'before.json'), JSON.stringify(before, null, 2) + '\n');
   fs.writeFileSync(path.join(dir, 'after.json'), JSON.stringify(after, null, 2) + '\n');
-  const r = spawnSync('git', ['diff', '--no-index', '-U3', 'before.json', 'after.json'], { cwd: dir, encoding: 'utf8' });
+  const r = spawnSync('git', ['diff', '--no-index', '--src-prefix=a/', '--dst-prefix=b/', '-U3', 'before.json', 'after.json'], { cwd: dir, encoding: 'utf8' });
   fs.rmSync(dir, { recursive: true });
   return r.stdout.replaceAll('a/before.json', 'a/view.json').replaceAll('b/after.json', 'b/view.json');
 }

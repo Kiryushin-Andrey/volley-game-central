@@ -1,0 +1,28 @@
+{
+  "n-auth": {
+    "state": "ok"
+  },
+  "n-guard": {
+    "state": "ask",
+    "answer": "What does `extends` keyword do?",
+    "replies": [
+      {
+        "author": "You",
+        "text": "What does `extends` keyword do?"
+      },
+      {
+        "author": "Agent",
+        "text": "Here `extends` is a **conditional type**: a type-level if. `X extends Y ? T : F` means \"if X is assignable to Y, the type is T, otherwise F\". It is checked by the compiler and leaves nothing at run time.\n\n`Same<A, B>` asks it twice: is A assignable to B, and B to A? Only when both are true do the two types have exactly the same shape, and `Same` is `true`. The next line declares `const userMatchesRow: Same<User, Row> = true`. If someone adds a column to `users` and forgets `User` (or the other way round), `Same` becomes the type `false`, and assigning `true` to it fails to compile, pointing at this line.\n\nTwo details: `[A] extends [B]` wraps both in one-element tuples so that a union like `string | null` is compared as a whole (a bare type parameter would be checked member by member, \"distributed\"). And `extends` in `interface A extends B` is a different thing: inheritance, A gets all of B's members."
+      }
+    ]
+  },
+  "n-search": {
+    "state": "ok"
+  },
+  "n-switch": {
+    "state": "ok"
+  },
+  "n-user": {
+    "state": "ok"
+  }
+}

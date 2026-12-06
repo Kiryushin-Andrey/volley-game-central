@@ -1,7 +1,5 @@
 import { Router } from 'express';
-import { db } from '../db';
-import { users } from '../db/schema';
-import { eq } from 'drizzle-orm';
+import { userRepository } from '../repositories';
 import { getUserUnpaidItems } from '../services/unpaidService';
 import { isDevMode } from '../utils/devMode';
 import { toPublicAuthUser } from '../utils/userResponse';
@@ -46,12 +44,11 @@ router.put('/me', async (req, res) => {
       return res.status(400).json({ error: 'Display name too long' });
     }
 
-    // Load current user row
-    const currentRows = await db.select().from(users).where(eq(users.id, req.user.id));
-    if (!currentRows.length) {
+    // Load current user
+    const current = await userRepository.findById(req.user.id);
+    if (!current) {
       return res.status(404).json({ error: 'User not found' });
     }
-    const current = currentRows[0] as any;
 
     // If no change, return current
     if (current.displayName === trimmed) {
@@ -59,7 +56,7 @@ router.put('/me', async (req, res) => {
     }
 
     // Build prevDisplayNames list
-    const prev = (current.prevDisplayNames as string | null | undefined)?.split(',')
+    const prev = current.prevDisplayNames?.split(',')
       .map((s) => s.trim())
       .filter(Boolean) || [];
     const updatedPrev = [current.displayName, ...prev]
@@ -67,14 +64,11 @@ router.put('/me', async (req, res) => {
       .slice(0, 5);
     const prevDisplayNamesStr = updatedPrev.join(',');
 
-    // Update row
-    await db
-      .update(users)
-      .set({ displayName: trimmed, prevDisplayNames: prevDisplayNamesStr })
-      .where(eq(users.id, req.user.id));
-
-    const updatedRows = await db.select().from(users).where(eq(users.id, req.user.id));
-    return res.json(toPublicAuthUser(updatedRows[0]));
+    const updated = await userRepository.updateDisplayName(req.user.id, trimmed, prevDisplayNamesStr);
+    if (!updated) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    return res.json(toPublicAuthUser(updated));
   } catch (error) {
     console.error('Error updating current user profile:', error);
     return res.status(500).json({ error: 'Failed to update profile' });
@@ -86,13 +80,13 @@ router.put('/me', async (req, res) => {
 router.get('/:telegramId', async (req, res) => {
   try {
     const { telegramId } = req.params;
-    const user = await db.select().from(users).where(eq(users.telegramId, telegramId));
-    
-    if (!user.length) {
+    const user = await userRepository.findByTelegramId(telegramId);
+
+    if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    res.json(toPublicAuthUser(user[0]));
+    res.json(toPublicAuthUser(user));
   } catch (error) {
     console.error('Error fetching user:', error);
     res.status(500).json({ error: 'Failed to fetch user' });
@@ -103,13 +97,13 @@ router.get('/:telegramId', async (req, res) => {
 router.get('/id/:userId', async (req, res) => {
   try {
     const { userId } = req.params;
-    const user = await db.select().from(users).where(eq(users.id, parseInt(userId)));
-    
-    if (!user.length) {
+    const user = await userRepository.findById(parseInt(userId));
+
+    if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    res.json(toPublicAuthUser(user[0]));
+    res.json(toPublicAuthUser(user));
   } catch (error) {
     console.error('Error fetching user:', error);
     res.status(500).json({ error: 'Failed to fetch user' });

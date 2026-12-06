@@ -15,13 +15,14 @@ and carries on. Update "Progress" below at the end of every step.
 |------|--------|-------|
 | 0 · Hello, graph | **done** (2026-11-15) | Neo4j in docker-compose (7474/7687, neo4j/devpassword), neo4j-driver 5.28.1, `npm run neo4j:hello`. Open: the project's Postgres can't start, because another server holds localhost:5432 (no `volley_game_central` there), so "Run on both" runs Neo4j only. Decide: map Postgres to 5433, or stop the other server. |
 | 1 · Modelling workshop | **done** (2026-11-16) | ADR 1 `docs/adr/0001-neo4j-graph-model.md`: 8 labels, 15 relationship types, 6 rules. From the person's question: every link to a user points at the user, so `(:Registration)-[:REGISTERED_BY]->(:User)`. |
-| 2 · Relationship or node? | ADR 2 applied (2026-11-29); exercises still open | `docs/adr/0002-registration-is-a-node.md`: both shapes measured (db hits), a registration stays a node. |
-| 3–16 | not started | |
+| 2 · Relationship or node? | **done** (2026-11-30; moved on with the exercise open) | `docs/adr/0002-registration-is-a-node.md`: both shapes measured (db hits), a registration stays a node. |
+| 3 · The repository seam | refactor applied and committed (2026-12-06); 3 review notes and the quizzes still open | `UserRepository` port, `pgUserRepository`, one `STORAGE` switch (D1); 4 files rewired; tsc ✓, 67/67 tests before and after. Postgres moved to 15432 (D2). |
+| 4–16 | not started | |
 
-Current step: **2**, nearly done. ADR 2 is applied. Next action: the person finishes the lesson (checklist, exercise:
-`node learn/sandbox.mjs learn/lessons/step-02/shape-b.cypher '<answer>'`, expected Bram, Erik). Then step 3: first confirm
-D1 and resolve D2 (see `learn/PLAN.md`). On "Run on both shapes" (event `runShapes`), run
-`node learn/lessons/step-02/run.mjs <id> --a '<cypherA>' --b '<cypherB>'`, then `send step-02`.
+Current step: **3**, nearly done. The refactor is applied and committed (tsc ✓, 67/67, `STORAGE=neo4j` stops startup).
+Open: the person's last review notes (on a `reviewNote` event, record it in `learn/lessons/step-03/review.json` and send) and
+the quizzes. Then step 4 (driver fundamentals, see `learn/PLAN.md`). Patches: `git diff --src-prefix=a/ --dst-prefix=b/`
+(this git config uses mnemonic prefixes). Tests: in `backend/`, `set -a; . ./.env; set +a; npm test` (Postgres on 15432).
 
 ## The steps
 
