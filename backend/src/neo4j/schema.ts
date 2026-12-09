@@ -27,6 +27,7 @@ export const SCHEMA: SchemaItem[] = [
   { name: 'payment_request_id', kind: 'unique', label: 'PaymentRequest', properties: ['id'], why: 'The app\'s integer id for a payment request.' },
   { name: 'spot_offer_id', kind: 'unique', label: 'SpotOffer', properties: ['id'], why: 'The app\'s integer id for a spot offer.' },
   { name: 'auth_session_id', kind: 'unique', label: 'AuthSession', properties: ['id'], why: 'A phone login in progress, keyed by a UUID.' },
+  { name: 'sequence_name', kind: 'unique', label: 'Sequence', properties: ['name'], why: 'One counter node per id sequence (ids.ts). It also makes the first MERGE of a sequence safe when several writers create it at once.' },
   {
     name: 'admin_slot_day_format', kind: 'unique', label: 'AdminSlot', properties: ['dayOfWeek', 'withPositions'],
     why: 'One administrator slot per weekday and format, like UNIQUE(day_of_week, with_positions) in Postgres. A node key would also require both properties, but node keys are Enterprise-only.',

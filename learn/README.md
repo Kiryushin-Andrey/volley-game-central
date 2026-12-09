@@ -19,11 +19,12 @@ and carries on. Update "Progress" below at the end of every step.
 | 3 · The repository seam | refactor applied and committed (2026-12-06); 3 review notes and the quizzes still open | `UserRepository` port, `pgUserRepository`, one `STORAGE` switch (D1); 4 files rewired; tsc ✓, 67/67 tests before and after. Postgres moved to 15432 (D2). |
 | 4 · Driver fundamentals | **done** (2026-12-06) | `backend/src/neo4j/`: one lazy driver, `read`/`write` over transaction functions, mappers for the float, 64-bit integer and UTC traps (plus invalid dates, from the person's playground try); 72/72 tests. |
 | 5 · Schema without migrations | **done** (2026-12-09) | `backend/src/neo4j/schema.ts`: 8 uniqueness constraints (composite for AdminSlot: node keys are Enterprise), 5 indexes incl. a full-text `user_search` (from the person's question: text indexes would not serve case-insensitive search); `npm run neo4j:schema`; 78/78 tests (Neo4j tests skip without it). |
-| 6 · Integer IDs | in progress | |
-| 7–16 | not started | |
+| 6 · Integer IDs | **done** (2026-12-09) | `backend/src/neo4j/ids.ts`: `nextId` (one statement under the node's lock; no gaps) and `ensureSequenceAtLeast`; `sequence_name` constraint. Race lab: read-then-write gave 58 duplicates among 60 writers, the safe statement none. 82/82 tests. |
+| 7 · Users on Neo4j | in progress | |
+| 8–16 | not started | |
 
-Current step: **6**. Next action: write the step 6 lesson from its brief in `learn/PLAN.md` (integer ids from
-`Sequence` counter nodes, safe under concurrency; a race lab comparing it with a read-then-write counter).
+Current step: **7**. Next action: write `Neo4jUserRepository` and one contract suite run against both implementations
+(brief in `learn/PLAN.md`), then the step 7 lesson.
 
 ## The steps
 

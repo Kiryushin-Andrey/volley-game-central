@@ -1,0 +1,23 @@
+{
+  "n-race": {
+    "state": "ok"
+  },
+  "n-elementid": {
+    "state": "ok"
+  },
+  "n-merge": {
+    "state": "ok"
+  },
+  "n-gaps": {
+    "state": "ok"
+  },
+  "n-stmt": {
+    "state": "ok"
+  },
+  "n-seed": {
+    "state": "ok"
+  },
+  "n-schema": {
+    "state": "ok"
+  }
+}
