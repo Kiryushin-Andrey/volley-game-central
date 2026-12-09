@@ -1,0 +1,262 @@
+diff --git a/backend/package.json b/backend/package.json
+index 1a7bb41..6b02d0c 100644
+--- a/backend/package.json
++++ b/backend/package.json
+@@ -13,7 +13,8 @@
+     "migrate": "node dist/db/migrate.js",
+     "test": "bash scripts/run-unit-tests.sh",
+     "wait-for-db": "ts-node scripts/wait-for-db.ts",
+-    "neo4j:hello": "ts-node scripts/neo4j-hello.ts"
++    "neo4j:hello": "ts-node scripts/neo4j-hello.ts",
++    "neo4j:schema": "ts-node scripts/neo4j-schema.ts"
+   },
+   "dependencies": {
+     "@neondatabase/serverless": "0.6.1",
+diff --git a/backend/scripts/neo4j-schema.ts b/backend/scripts/neo4j-schema.ts
+new file mode 100644
+index 0000000..b4d6e01
+--- /dev/null
++++ b/backend/scripts/neo4j-schema.ts
+@@ -0,0 +1,18 @@
++import 'dotenv/config';
++import { closeDriver } from '../src/neo4j/driver';
++import { describeSchema, ensureSchema } from '../src/neo4j/schema';
++
++// Apply the Neo4j schema (constraints and indexes) and list what the database now has. Safe to run any time.
++async function main() {
++  await ensureSchema();
++  for (const item of await describeSchema()) {
++    console.log(`${item.applied ? '✓' : '✗'} ${item.name.padEnd(28)} ${item.kind.padEnd(11)} :${item.label}(${item.properties.join(', ')})`);
++  }
++}
++
++main()
++  .catch((e) => {
++    console.error(e);
++    process.exitCode = 1;
++  })
++  .finally(() => closeDriver());
+diff --git a/backend/src/index.ts b/backend/src/index.ts
+index ad7596c..7100570 100644
+--- a/backend/src/index.ts
++++ b/backend/src/index.ts
+@@ -1,6 +1,8 @@
+ /// <reference path="./types/express.d.ts" />
+ import 'dotenv/config';
+ import { closeDriver } from './neo4j/driver';
++import { ensureSchema } from './neo4j/schema';
++import { storage } from './repositories';
+ import express from 'express';
+ import cors from 'cors';
+ import userRoutes from './routes/users';
+@@ -74,6 +76,14 @@ app.use('/player-levels', authMiddleware, adminOrTcAuthMiddleware, playerLevelsR
+ const PORT = process.env.PORT || 3000;
+ const MINI_APP_URL = process.env.MINI_APP_URL || 'http://localhost:3001';
+ 
++// On Neo4j, make sure the constraints and indexes exist before serving (idempotent; learn/PLAN.md, step 5).
++if (storage === 'neo4j') {
++  ensureSchema().catch((err) => {
++    console.error('Could not apply the Neo4j schema:', err);
++    process.exit(1);
++  });
++}
++
+ // Start Express server
+ app.listen(PORT, () => {
+   console.log(`Server is running on port ${PORT}`);
+diff --git a/backend/src/neo4j/schema.test.ts b/backend/src/neo4j/schema.test.ts
+new file mode 100644
+index 0000000..b458317
+--- /dev/null
++++ b/backend/src/neo4j/schema.test.ts
+@@ -0,0 +1,100 @@
++import { after, describe, it, type TestContext } from 'node:test';
++import assert from 'node:assert/strict';
++import neo4j from 'neo4j-driver';
++import { closeDriver, getDriver, neo4jDatabase } from './driver';
++import { describeSchema, ensureSchema, SCHEMA, schemaStatement } from './schema';
++
++// These tests need a Neo4j (docker compose up -d neo4j). Where there is none, as in CI today, they skip.
++// They change the schema (which the app owns anyway) but never leave data: every write is rolled back.
++let available: boolean | undefined;
++async function needsNeo4j(t: TestContext): Promise<boolean> {
++  if (available === undefined) {
++    try {
++      await getDriver().verifyConnectivity();
++      available = true;
++    } catch {
++      available = false;
++    }
++  }
++  if (!available) t.skip('no Neo4j reachable (NEO4J_URI); start it with docker compose up -d neo4j');
++  return available;
++}
++
++/** Runs `cypher` in a transaction that is always rolled back; returns the error message, or null if it succeeded. */
++async function tryWrite(cypher: string, params: Record<string, unknown> = {}): Promise<string | null> {
++  const session = getDriver().session({ database: neo4jDatabase() });
++  const tx = session.beginTransaction();
++  try {
++    await tx.run(cypher, params);
++    return null;
++  } catch (e) {
++    return (e as Error).message;
++  } finally {
++    await tx.rollback().catch(() => {});
++    await session.close();
++  }
++}
++
++describe('neo4j schema', () => {
++  after(closeDriver);
++
++  it('builds one idempotent statement per item', () => {
++    for (const item of SCHEMA) assert.match(schemaStatement(item), /IF NOT EXISTS/);
++    assert.equal(
++      schemaStatement(SCHEMA.find((i) => i.name === 'admin_slot_day_format')!),
++      'CREATE CONSTRAINT admin_slot_day_format IF NOT EXISTS FOR (n:AdminSlot) REQUIRE (n.dayOfWeek, n.withPositions) IS UNIQUE',
++    );
++  });
++
++  it('applies everything, and running it again changes nothing', async (t) => {
++    if (!(await needsNeo4j(t))) return;
++    await ensureSchema();
++    await ensureSchema();
++    const described = await describeSchema();
++    assert.deepEqual(described.filter((i) => !i.applied).map((i) => i.name), []);
++  });
++
++  it('rejects a second node with the same unique id, for every single-property constraint', async (t) => {
++    if (!(await needsNeo4j(t))) return;
++    await ensureSchema();
++    for (const item of SCHEMA.filter((i) => i.kind === 'unique' && i.properties.length === 1)) {
++      const [prop] = item.properties;
++      const error = await tryWrite(`CREATE (:${item.label} {${prop}: $v}), (:${item.label} {${prop}: $v})`, { v: neo4j.int(424242) });
++      assert.ok(error && /already exists/.test(error), `${item.name} let a duplicate through`);
++    }
++  });
++
++  it('checks the admin slot pair, not each property alone', async (t) => {
++    if (!(await needsNeo4j(t))) return;
++    await ensureSchema();
++    const same = await tryWrite('CREATE (:AdminSlot {dayOfWeek: 2, withPositions: true}), (:AdminSlot {dayOfWeek: 2, withPositions: true})');
++    assert.ok(same && /already exists/.test(same));
++    const differentFormat = await tryWrite('CREATE (:AdminSlot {dayOfWeek: 2, withPositions: true}), (:AdminSlot {dayOfWeek: 2, withPositions: false})');
++    assert.equal(differentFormat, null);
++  });
++
++  it('finds users by part of a name or username, ignoring case, through the full-text index', async (t) => {
++    if (!(await needsNeo4j(t))) return;
++    await ensureSchema();
++    // Full-text indexes are updated when a transaction commits, so this test commits two users and removes them again.
++    const session = getDriver().session({ database: neo4jDatabase() });
++    try {
++      await session.run("CREATE (:User {displayName: 'Schema Test Johanna', telegramUsername: 'schema_test_jo'}), (:User {displayName: 'Schema Test Bram', telegramUsername: 'SCHEMA_TEST_BRAMV'})");
++      await session.run("CALL db.awaitIndexes()");
++      const hits = async (q: string) =>
++        (await session.run("CALL db.index.fulltext.queryNodes('user_search', $q) YIELD node WHERE node.displayName STARTS WITH 'Schema Test' RETURN node.displayName AS name ORDER BY name", { q }))
++          .records.map((r) => r.get('name'));
++      assert.deepEqual(await hits('*HANN*'), ['Schema Test Johanna']);
++      assert.deepEqual(await hits('*bramv*'), ['Schema Test Bram']);
++    } finally {
++      await session.run("MATCH (u:User) WHERE u.displayName STARTS WITH 'Schema Test' DETACH DELETE u");
++      await session.close();
++    }
++  });
++
++  it('does not check nodes that lack the property (users without a telegramId)', async (t) => {
++    if (!(await needsNeo4j(t))) return;
++    await ensureSchema();
++    assert.equal(await tryWrite("CREATE (:User {displayName: 'By phone 1'}), (:User {displayName: 'By phone 2'})"), null);
++  });
++});
+diff --git a/backend/src/neo4j/schema.ts b/backend/src/neo4j/schema.ts
+new file mode 100644
+index 0000000..a5654fd
+--- /dev/null
++++ b/backend/src/neo4j/schema.ts
+@@ -0,0 +1,84 @@
++import { getDriver, neo4jDatabase } from './driver';
++
++/**
++ * The graph's schema: constraints and indexes, applied idempotently instead of by numbered migrations.
++ * Neo4j has no tables to create; nodes and relationships appear when written. What a schema adds is
++ * rules (uniqueness) and indexes. Every statement says IF NOT EXISTS, so ensureSchema() can run on every
++ * startup and before every test run: the first time creates, every later time does nothing.
++ *
++ * Community edition (what we run) supports uniqueness constraints, single and composite, and range, text and
++ * full-text indexes. Node keys, property existence (NOT NULL) and property type constraints are Enterprise-only, so
++ * "required" and "is an integer" stay the repositories' job (with the mappers from step 4).
++ */
++export type SchemaItem = {
++  name: string;
++  kind: 'unique' | 'range index' | 'fulltext index';
++  label: string;
++  properties: string[];
++  /** Why it exists, in the app's terms. */
++  why: string;
++};
++
++export const SCHEMA: SchemaItem[] = [
++  { name: 'user_id', kind: 'unique', label: 'User', properties: ['id'], why: 'The app\'s integer id for a user (generated in step 6). Uniqueness also gives every lookup by id an index.' },
++  { name: 'user_telegram_id', kind: 'unique', label: 'User', properties: ['telegramId'], why: 'One account per Telegram user. Users who signed up by phone have no telegramId, and nodes without the property are not checked.' },
++  { name: 'game_id', kind: 'unique', label: 'Game', properties: ['id'], why: 'Questions start from a game (ADR 2), so finding it by id must be an index lookup.' },
++  { name: 'registration_id', kind: 'unique', label: 'Registration', properties: ['id'], why: 'Payment requests and spot offers refer to a registration; its id must not repeat.' },
++  { name: 'payment_request_id', kind: 'unique', label: 'PaymentRequest', properties: ['id'], why: 'The app\'s integer id for a payment request.' },
++  { name: 'spot_offer_id', kind: 'unique', label: 'SpotOffer', properties: ['id'], why: 'The app\'s integer id for a spot offer.' },
++  { name: 'auth_session_id', kind: 'unique', label: 'AuthSession', properties: ['id'], why: 'A phone login in progress, keyed by a UUID.' },
++  {
++    name: 'admin_slot_day_format', kind: 'unique', label: 'AdminSlot', properties: ['dayOfWeek', 'withPositions'],
++    why: 'One administrator slot per weekday and format, like UNIQUE(day_of_week, with_positions) in Postgres. A node key would also require both properties, but node keys are Enterprise-only.',
++  },
++  { name: 'game_date_time', kind: 'range index', label: 'Game', properties: ['dateTime'], why: 'Games are listed and filtered by date (step 9).' },
++  { name: 'user_phone', kind: 'range index', label: 'User', properties: ['phoneNumber'], why: 'Phone sign-in finds the user by phone number.' },
++  { name: 'auth_session_phone', kind: 'range index', label: 'AuthSession', properties: ['phoneNumber'], why: 'Phone sign-in looks up recent sessions by phone number (rate limiting).' },
++  { name: 'spot_offer_next_action', kind: 'range index', label: 'SpotOffer', properties: ['nextActionAt'], why: 'The spot offer poller asks for offers that are due; Postgres has a partial index for the same question.' },
++  {
++    name: 'user_search', kind: 'fulltext index', label: 'User', properties: ['displayName', 'telegramUsername'],
++    why: 'Admin user search: part of a name or a Telegram username, ignoring case. A text index would only serve case-sensitive CONTAINS; toLower(…) CONTAINS skips it and reads every user. A full-text index is case-insensitive and covers both fields; query it with db.index.fulltext.queryNodes.',
++  },
++];
++
++/** The Cypher that creates one item, idempotently. */
++export function schemaStatement(item: SchemaItem): string {
++  const props = item.properties.map((p) => `n.${p}`);
++  const target = props.length === 1 ? props[0] : `(${props.join(', ')})`;
++  switch (item.kind) {
++    case 'unique':
++      return `CREATE CONSTRAINT ${item.name} IF NOT EXISTS FOR (n:${item.label}) REQUIRE ${target} IS UNIQUE`;
++    case 'range index':
++      return `CREATE INDEX ${item.name} IF NOT EXISTS FOR (n:${item.label}) ON (${props.join(', ')})`;
++    case 'fulltext index':
++      return `CREATE FULLTEXT INDEX ${item.name} IF NOT EXISTS FOR (n:${item.label}) ON EACH [${props.join(', ')}]`;
++  }
++}
++
++/**
++ * Create whatever is missing. Schema statements cannot share a transaction with data writes, so each runs on its
++ * own (auto-commit). Safe to call any number of times, and from several processes at once.
++ */
++export async function ensureSchema(): Promise<void> {
++  const session = getDriver().session({ database: neo4jDatabase() });
++  try {
++    for (const item of SCHEMA) {
++      await session.run(schemaStatement(item));
++    }
++  } finally {
++    await session.close();
++  }
++}
++
++/** Each item and whether the database has it (by name), from SHOW CONSTRAINTS and SHOW INDEXES. */
++export async function describeSchema(): Promise<Array<SchemaItem & { applied: boolean }>> {
++  const session = getDriver().session({ database: neo4jDatabase() });
++  try {
++    const constraints = await session.run('SHOW CONSTRAINTS YIELD name RETURN collect(name) AS names');
++    const indexes = await session.run('SHOW INDEXES YIELD name RETURN collect(name) AS names');
++    const present = new Set<string>([...constraints.records[0].get('names'), ...indexes.records[0].get('names')]);
++    return SCHEMA.map((item) => ({ ...item, applied: present.has(item.name) }));
++  } finally {
++    await session.close();
++  }
++}

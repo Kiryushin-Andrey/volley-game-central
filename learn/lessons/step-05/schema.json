@@ -1,0 +1,134 @@
+[
+  {
+    "name": "user_id",
+    "kind": "unique",
+    "label": "User",
+    "properties": [
+      "id"
+    ],
+    "why": "The app's integer id for a user (generated in step 6). Uniqueness also gives every lookup by id an index.",
+    "cypher": "CREATE CONSTRAINT user_id IF NOT EXISTS FOR (n:User) REQUIRE n.id IS UNIQUE"
+  },
+  {
+    "name": "user_telegram_id",
+    "kind": "unique",
+    "label": "User",
+    "properties": [
+      "telegramId"
+    ],
+    "why": "One account per Telegram user. Users who signed up by phone have no telegramId, and nodes without the property are not checked.",
+    "cypher": "CREATE CONSTRAINT user_telegram_id IF NOT EXISTS FOR (n:User) REQUIRE n.telegramId IS UNIQUE"
+  },
+  {
+    "name": "game_id",
+    "kind": "unique",
+    "label": "Game",
+    "properties": [
+      "id"
+    ],
+    "why": "Questions start from a game (ADR 2), so finding it by id must be an index lookup.",
+    "cypher": "CREATE CONSTRAINT game_id IF NOT EXISTS FOR (n:Game) REQUIRE n.id IS UNIQUE"
+  },
+  {
+    "name": "registration_id",
+    "kind": "unique",
+    "label": "Registration",
+    "properties": [
+      "id"
+    ],
+    "why": "Payment requests and spot offers refer to a registration; its id must not repeat.",
+    "cypher": "CREATE CONSTRAINT registration_id IF NOT EXISTS FOR (n:Registration) REQUIRE n.id IS UNIQUE"
+  },
+  {
+    "name": "payment_request_id",
+    "kind": "unique",
+    "label": "PaymentRequest",
+    "properties": [
+      "id"
+    ],
+    "why": "The app's integer id for a payment request.",
+    "cypher": "CREATE CONSTRAINT payment_request_id IF NOT EXISTS FOR (n:PaymentRequest) REQUIRE n.id IS UNIQUE"
+  },
+  {
+    "name": "spot_offer_id",
+    "kind": "unique",
+    "label": "SpotOffer",
+    "properties": [
+      "id"
+    ],
+    "why": "The app's integer id for a spot offer.",
+    "cypher": "CREATE CONSTRAINT spot_offer_id IF NOT EXISTS FOR (n:SpotOffer) REQUIRE n.id IS UNIQUE"
+  },
+  {
+    "name": "auth_session_id",
+    "kind": "unique",
+    "label": "AuthSession",
+    "properties": [
+      "id"
+    ],
+    "why": "A phone login in progress, keyed by a UUID.",
+    "cypher": "CREATE CONSTRAINT auth_session_id IF NOT EXISTS FOR (n:AuthSession) REQUIRE n.id IS UNIQUE"
+  },
+  {
+    "name": "admin_slot_day_format",
+    "kind": "unique",
+    "label": "AdminSlot",
+    "properties": [
+      "dayOfWeek",
+      "withPositions"
+    ],
+    "why": "One administrator slot per weekday and format, like UNIQUE(day_of_week, with_positions) in Postgres. A node key would also require both properties, but node keys are Enterprise-only.",
+    "cypher": "CREATE CONSTRAINT admin_slot_day_format IF NOT EXISTS FOR (n:AdminSlot) REQUIRE (n.dayOfWeek, n.withPositions) IS UNIQUE"
+  },
+  {
+    "name": "game_date_time",
+    "kind": "range index",
+    "label": "Game",
+    "properties": [
+      "dateTime"
+    ],
+    "why": "Games are listed and filtered by date (step 9).",
+    "cypher": "CREATE INDEX game_date_time IF NOT EXISTS FOR (n:Game) ON (n.dateTime)"
+  },
+  {
+    "name": "user_phone",
+    "kind": "range index",
+    "label": "User",
+    "properties": [
+      "phoneNumber"
+    ],
+    "why": "Phone sign-in finds the user by phone number.",
+    "cypher": "CREATE INDEX user_phone IF NOT EXISTS FOR (n:User) ON (n.phoneNumber)"
+  },
+  {
+    "name": "auth_session_phone",
+    "kind": "range index",
+    "label": "AuthSession",
+    "properties": [
+      "phoneNumber"
+    ],
+    "why": "Phone sign-in looks up recent sessions by phone number (rate limiting).",
+    "cypher": "CREATE INDEX auth_session_phone IF NOT EXISTS FOR (n:AuthSession) ON (n.phoneNumber)"
+  },
+  {
+    "name": "spot_offer_next_action",
+    "kind": "range index",
+    "label": "SpotOffer",
+    "properties": [
+      "nextActionAt"
+    ],
+    "why": "The spot offer poller asks for offers that are due; Postgres has a partial index for the same question.",
+    "cypher": "CREATE INDEX spot_offer_next_action IF NOT EXISTS FOR (n:SpotOffer) ON (n.nextActionAt)"
+  },
+  {
+    "name": "user_search",
+    "kind": "fulltext index",
+    "label": "User",
+    "properties": [
+      "displayName",
+      "telegramUsername"
+    ],
+    "why": "Admin user search: part of a name or a Telegram username, ignoring case. A text index would only serve case-sensitive CONTAINS; toLower(…) CONTAINS skips it and reads every user. A full-text index is case-insensitive and covers both fields; query it with db.index.fulltext.queryNodes.",
+    "cypher": "CREATE FULLTEXT INDEX user_search IF NOT EXISTS FOR (n:User) ON EACH [n.displayName, n.telegramUsername]"
+  }
+]

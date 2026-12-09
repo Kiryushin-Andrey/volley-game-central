@@ -102,7 +102,8 @@ Tests that hit the database today: `services/registrationService.test.ts`, `serv
 - **Code**: `backend/src/neo4j/schema.ts` (a list of `CREATE CONSTRAINT … IF NOT EXISTS` / `CREATE INDEX … IF NOT EXISTS`),
   run from `index.ts` and from the test setup; `neo4j/schema.test.ts` (each constraint rejects a violation).
 - **Cypher / Neo4j**: uniqueness constraints (`User.id`, `User.telegramId`, `Game.id`, `Registration.id`, `AuthSession.id`, …),
-  node keys (`AdminSlot` on `dayOfWeek` + `withPositions`), range and text indexes, `SHOW CONSTRAINTS`; what Community edition
+  a composite uniqueness constraint for `AdminSlot` (`dayOfWeek` + `withPositions`; node keys turned out to be Enterprise-only),
+  range indexes and a full-text index for search (text indexes do not serve `toLower(…) CONTAINS`), `SHOW CONSTRAINTS`; what Community edition
   cannot do (property existence and type constraints are Enterprise).
 - **A2UI**: StatusCard per constraint in a Grid (applied / violated / missing), with a "Try to violate it" button each.
 - **Lesson**: Exercise: write the constraint for one more rule; violate it in the sandbox and read the error.
@@ -123,6 +124,8 @@ Tests that hit the database today: `services/registrationService.test.ts`, `serv
 - **Code**: `repositories/neo4j/neo4jUserRepository.ts`; `repositories/userRepository.contract.ts` (one suite, run with each
   implementation); `BLOCKED_BY` and `LEVEL_SET_BY {at}` relationships.
 - **Cypher / Neo4j**: MERGE vs CREATE (the two Annas from step 0), `SET n += $props`, `OPTIONAL MATCH`, `REMOVE`, returning maps.
+  Search goes through the full-text index `user_search` (`db.index.fulltext.queryNodes`, wildcards); escape the person's
+  text, which is Lucene syntax.
 - **A2UI**: TextField with an `action` on Enter: search users by name, answered by the agent from Neo4j.
 - **Lesson**: Compare each repository method's SQL with its Cypher; Exercise: implement `block(userId, byId, reason)` in Cypher.
 - **Needs / promises**: steps 4–6. With `STORAGE=neo4j` the app still cannot run (D1) until step 13.

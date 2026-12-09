@@ -1,6 +1,8 @@
 /// <reference path="./types/express.d.ts" />
 import 'dotenv/config';
 import { closeDriver } from './neo4j/driver';
+import { ensureSchema } from './neo4j/schema';
+import { storage } from './repositories';
 import express from 'express';
 import cors from 'cors';
 import userRoutes from './routes/users';
@@ -73,6 +75,14 @@ app.use('/player-levels', authMiddleware, adminOrTcAuthMiddleware, playerLevelsR
 // Start the server
 const PORT = process.env.PORT || 3000;
 const MINI_APP_URL = process.env.MINI_APP_URL || 'http://localhost:3001';
+
+// On Neo4j, make sure the constraints and indexes exist before serving (idempotent; learn/PLAN.md, step 5).
+if (storage === 'neo4j') {
+  ensureSchema().catch((err) => {
+    console.error('Could not apply the Neo4j schema:', err);
+    process.exit(1);
+  });
+}
 
 // Start Express server
 app.listen(PORT, () => {

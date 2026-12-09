@@ -1,0 +1,8 @@
+{
+  "user_id": {
+    "rejected": true,
+    "message": "Node(2) already exists with label `User` and property `id` = 424242",
+    "cypher": "CREATE (:User {id: $id}), (:User {id: $id})",
+    "at": "2026-12-09T18:41:01.029Z"
+  }
+}

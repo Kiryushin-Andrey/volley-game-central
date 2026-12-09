@@ -1,0 +1,30 @@
+{
+  "n-composite": {
+    "state": "ask",
+    "answer": "What is a node key?",
+    "replies": [
+      {
+        "author": "You",
+        "text": "What is a node key?"
+      },
+      {
+        "author": "Agent",
+        "text": "A **node key** is Neo4j's version of a primary key: for every node with the label, the listed properties must all **exist**, and their combination must be **unique**. It is uniqueness plus existence in one constraint, like `PRIMARY KEY (day_of_week, with_positions)` in SQL, which means NOT NULL and UNIQUE together.\n\n`CREATE CONSTRAINT admin_slot_key FOR (s:AdminSlot) REQUIRE (s.dayOfWeek, s.withPositions) IS NODE KEY`\n\nThe difference from what we use: a composite **uniqueness** constraint only checks nodes that have *all* the properties. An AdminSlot written without withPositions would slip past it, and so would two of them on the same weekday. A node key would refuse that node outright. Community edition does not have node keys (it answered \"Node Key constraint requires Neo4j Enterprise Edition\" on this machine), so the AdminSlot repository (step 11) must always write both properties. That is quiz 3 on the Exercise tab."
+      }
+    ]
+  },
+  "n-text": {
+    "state": "ask",
+    "answer": "What is this index for, then?",
+    "replies": [
+      {
+        "author": "You",
+        "text": "What is this index for, then?"
+      },
+      {
+        "author": "Agent",
+        "text": "You are right to ask: as first written, **for nothing**. I checked it on your Neo4j with EXPLAIN:\n\n- `u.displayName CONTAINS 'nna'` uses a text index (`NodeIndexContainsScan`), but it is **case-sensitive**.\n- `toLower(u.displayName) CONTAINS 'nna'`, the case-insensitive search the admin page needs, **ignores** the index and reads every user (`NodeByLabelScan`): an index cannot help with a function of the property.\n\nSo the two text indexes would have sat unused. I replaced them with **one full-text index**, `user_search`, over displayName and telegramUsername. Full-text indexes (Lucene, also in Community) are case-insensitive by default and cover several properties at once; with wildcards they match parts of words: `CALL db.index.fulltext.queryNodes('user_search', '*nna*')` found both 'Anna Smit' and 'Johanna'. A new schema test checks this, and the patch on this tab is updated.\n\nTwo things to carry into step 7: the search text is Lucene syntax, so user input must be escaped (characters like `+ - ! ( ) : *` mean something); and at this app's size (hundreds of users) even a full scan is fast. The index is about doing it right, not about speed today."
+      }
+    ]
+  }
+}

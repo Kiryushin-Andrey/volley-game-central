@@ -1,0 +1,15 @@
+{
+  "user_id": true,
+  "user_telegram_id": true,
+  "game_id": true,
+  "registration_id": true,
+  "payment_request_id": true,
+  "spot_offer_id": true,
+  "auth_session_id": true,
+  "admin_slot_day_format": true,
+  "game_date_time": true,
+  "user_phone": true,
+  "auth_session_phone": true,
+  "spot_offer_next_action": true,
+  "user_search": true
+}
