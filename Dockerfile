@@ -129,7 +129,7 @@ stderr_logfile=/dev/stderr
 stderr_logfile_maxbytes=0
 
 [program:backend]
-command=sh -c 'npm run migrate && npm run start'
+command=node /app/backend/scripts/timestamp-logs.cjs sh -c 'npm run migrate && npm run start'
 directory=/app/backend
 autostart=true
 autorestart=true
