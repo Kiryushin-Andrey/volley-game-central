@@ -23,8 +23,12 @@ and carries on. Update "Progress" below at the end of every step.
 | 7 · Users on Neo4j | in progress | |
 | 8–16 | not started | |
 
-Current step: **7**. Next action: write `Neo4jUserRepository` and one contract suite run against both implementations
-(brief in `learn/PLAN.md`), then the step 7 lesson.
+Current step: **7**. `Neo4jUserRepository`, the contract (`userRepository.contract.ts`, run by `userRepository.test.ts`
+on both databases) and a fix to the Postgres search (LIKE wildcards were not escaped) were written, checked (100/100;
+contract 9/9 on each) and saved as `learn/lessons/step-07/change.patch`. Next action: the person works through the
+lesson. On `userSearch` {q}: `running: true` and send, `node learn/lessons/step-07/search.mjs '<q>' >> step-07/searches.jsonl`,
+`running: false` and send. On the exercise: run their Cypher in the sandbox on a blocked and an unblocked user.
+On Apply: `apply step-07`, tsc and the tests.
 
 ## The steps
 
@@ -68,13 +72,11 @@ that runs against both.
 
 Run from the repository root.
 
-
 - `learn/lessons/step-NN.mjs`: one lesson, the source of truth for its view (surface `neo4j-step-NN`).
-- `learn/a2ui.mjs`: sends a lesson and keeps its "Generative UI" tab in sync.
-  - `send <lesson> [--full | --resync] [-m "…"]` sends only what changed since the last send. It uses a full draw when the
-    last send went to another session, or with `--full`. A full draw resets the person's input.
-  - `action <lesson> '<click line>'` logs a click. An `ask` click also opens a question. Then
-    `answer <lesson> <kind:ref> '<text>'` puts your answer in the panel; answer briefly in the terminal too.
+- `learn/a2ui.mjs`: sends a lesson. Its "Generative UI" tab shows the step's A2UI ideas (`a2uiLessons` in the lesson file).
+  - `send <lesson> [--full | --resync]` sends only what changed since the last send. It uses a full draw when the last
+    send went to another session, or with `--full`. A full draw resets the person's input.
+  - `action <lesson> '<click line>'` notes which pane a click came from, so the next send can be an update.
   - `apply <lesson>` applies the lesson's Changes patch (`dataModel.diff`) to the working tree when the person presses
     "Apply to working directory" (event `applyChanges`): `git apply --check`, `git apply`, then `npm install` where a
     `package.json` changed. It never commits. Put its JSON output in the lesson's `changesResult` and send.
@@ -84,12 +86,12 @@ Run from the repository root.
   for the person to explore by hand. Shape A (relationship) at http://localhost:7475 (bolt 7688), shape B (node) at
   http://localhost:7476 (bolt 7689), neo4j / devpassword. `reset` reloads the sample data. Community edition has one user
   database per server, hence one server per shape.
-- `learn/state/<lesson>/`: what was last sent (and to which pane), the message log, questions and answers. Ignored by git: it belongs to the sessions, not to the course.
+- `learn/state/<lesson>/sent.json`: what was last sent, and to which pane. Ignored by git: it belongs to the sessions, not to the course.
 
 The **A2UI Inspector** extension (installed in Roer, source `~/.roer/extension-drafts/a2ui-inspector`)
-records every Generative UI message and click for any session. It shows each view's component tree,
-data model and message log, and its "Redraw in panel" / "Show in this session" buttons put a view
-back after Roer dropped it.
+records every Generative UI message and click for any session. It shows each view's component tree, component types,
+data model, message types and message log, and its "Redraw in panel" / "Show in this session" buttons put a view back
+after Roer dropped it. How a view is built lives there, not in the lessons.
 
 ## Rules for the lessons (what the person asked for)
 

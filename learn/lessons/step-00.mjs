@@ -29,7 +29,6 @@ export default {
   surfaceId: 'neo4j-step-00',
   // Data the person edits in the panel. A resync never resends these, so their input survives.
   userKeys: ['quiz1', 'quiz2', 'quiz3', 'exercise', 'queries', 'checklist'],
-  // Shown on the "Live data" sub-tab.
   livePaths: [
     { path: '/quiz1/0', from: 'quiz1 (ChoicePicker)' },
     { path: '/quiz2/0', from: 'quiz2 (ChoicePicker)' },
@@ -144,7 +143,7 @@ export default {
     { id: 'ch-diff', component: 'DiffView', title: 'Step 0: run Neo4j next to Postgres', diff: { path: '/diff' }, notes: { path: '/notes' } },
   ],
 
-  // The "Learn" sub-tab of the Generative UI tab, in the order to learn it.
+  // The Generative UI tab, in the order to learn it.
   a2uiLessons: [
     {
       title: 'The big idea: UI as data, not code',
@@ -161,16 +160,16 @@ export default {
     "dataModel": { … }
   }
 }`,
-      tryIt: 'Look for any styling in Components › Component tree: a colour, a font, a size in pixels. You will find none. Every look you see comes from Roer.',
+      tryIt: 'Open the A2UI Inspector tab, pick neo4j-step-00, and look for any styling in its Component tree: a colour, a font, a size in pixels. You will find none. Every look you see comes from Roer.',
     },
     {
       title: 'Surfaces and the message envelope',
-      where: 'Messages sub-tab',
+      where: 'The A2UI Inspector',
       summary: 'A surface is one view on screen, named by a surfaceId. Every message is an envelope: a version plus exactly one body, which says what to do to which surface.',
       how: 'The agent and the client talk in a stream of small JSON messages. The envelope is always { "version": "v1.0", <body> }, and the body is one of createSurface, updateComponents, updateDataModel or deleteSurface (agent → UI), or action (UI → agent). Each body names its surfaceId, so one agent can keep several views on screen and change each one separately. This lesson is the surface "neo4j-step-00"; the test view was a second surface, "ping". catalogId says which set of components this surface may use. A client that does not know the catalog can refuse the surface instead of drawing it wrong.',
       file: 'envelope.json',
       snippet: `{ "version": "v1.0", "deleteSurface": { "surfaceId": "ping" } }`,
-      tryIt: 'Open the Messages sub-tab. Entries #2 and #3 are the "ping" surface being created, then deleted.',
+      tryIt: 'Open the A2UI Inspector\'s Message types tab for this view: it counts how many of each kind of message the view has had.',
     },
     {
       title: 'A flat list of components, starting at "root"',
@@ -181,7 +180,7 @@ export default {
       snippet: `{ "id": "q-body", "component": "Column", "children": ["q-title", "q-row", "q-run-row"] },
 { "id": "q-title", "component": "Text", "variant": "h3", "text": { "path": "title" } },
 { "id": "q-run-row", "component": "Row", "justify": "end", "children": ["q-run"] }`,
-      tryIt: 'In Components › Component tree, open root › tabs › Compare and follow the nodes down to q-run-l, the "Run on both" label.',
+      tryIt: 'In the A2UI Inspector\'s Component tree, open root › tabs › Compare and follow the nodes down to q-run-l, the "Run on both" label.',
     },
     {
       title: 'The catalog: the renderer decides the look',
@@ -213,7 +212,7 @@ export default {
 
 // in the data model:
 "concept": "flowchart TB\\n  subgraph PG[…]"`,
-      tryIt: 'At the bottom of the Live data sub-tab, open "Full data model" and find concept and result: they are what the diagrams and the result table show.',
+      tryIt: 'In the A2UI Inspector\'s Data model, find concept and result: they are what the diagrams and the result table show.',
     },
     {
       title: 'Templated children and relative paths',
@@ -228,7 +227,7 @@ export default {
     },
     {
       title: 'Three ways to change a view',
-      where: 'Messages sub-tab',
+      where: 'The A2UI Inspector',
       summary: 'createSurface replaces the whole view, updateComponents replaces components by id, and updateDataModel changes data at one path. Choosing the smallest one keeps your input and saves bytes.',
       how: 'Sending createSurface again for a surface already on screen redraws it from scratch, which resets everything you typed or picked. updateComponents adds or replaces just the components it carries; a component can even change type, as q-row did from Row to Column. updateDataModel sets one value at a path (or, with no path, replaces the whole data model) and leaves other values alone, including your answers. There is no message that removes one component: unused ones simply stop being reachable from "root". The tool that sends these lessons compares the new view with the last one sent and picks the smallest messages automatically.',
       file: 'messages.json',
@@ -241,15 +240,15 @@ export default {
     },
     {
       title: 'Two-way binding and client-only state',
-      where: 'Live data sub-tab',
+      where: 'Compare and Exercise inputs',
       summary: 'Inputs such as TextField and ChoicePicker write what you type or pick straight into the data model. Nothing is sent to the agent; the panel keeps it.',
-      how: 'Bind a TextField\'s value to { "path": "/exercise/answer" } and your typing goes to that path. Any other component bound to the same path updates at once: that is how the Live data sub-tab mirrors your input. Some state is not in the data model at all: which tab is open, and whether an Expandable is open, live only in the client. The agent cannot see or set them. This split is deliberate. The agent hears only what you choose to send it (see Actions), and typing never waits for a round trip.',
+      how: 'Bind a TextField\'s value to { "path": "/exercise/answer" } and your typing goes to that path. Any other component bound to the same path updates at once. Some state is not in the data model at all: which tab is open, and whether an Expandable is open, live only in the client. The agent cannot see or set them. This split is deliberate. The agent hears only what you choose to send it (see Actions), and typing never waits for a round trip.',
       file: 'tab-ex.json',
       snippet: `{ "id": "e-answer", "component": "TextField", "variant": "longText",
   "value": { "path": "/exercise/answer" } }
 
 { "id": "quiz1", "component": "ChoicePicker", "value": { "path": "/quiz1" }, "options": [ … ] }`,
-      tryIt: 'Open the Live data sub-tab, then type in the Exercise tab\'s Cypher box and come back: your text is there. The Messages log shows no new entry.',
+      tryIt: 'Type in the Exercise tab\'s Cypher box: the A2UI Inspector\'s Message log shows no new entry. Press Check my query, and the action that arrives carries exactly what you typed.',
     },
     {
       title: 'Computed values: functions and visible',
@@ -286,7 +285,7 @@ export default {
 { "id": "a2-log-ask", "component": "Column",
   "visible": { "call": "gt", "args": { "a": { "call": "length", "args": { "value": { "path": "askOpen" } } }, "b": 0 } },
   "children": ["a2-log-ask-prev", "a2-log-ask-f", "a2-log-ask-row"] }`,
-      tryIt: 'Click a "?" in the Message log and watch the Live data sub-tab: nothing reaches me. Then ask something and press Send: that is the moment a message goes out.',
+      tryIt: 'This lesson has no toggle of its own any more (the "?" pills went with the old Messages sub-tab), but the recipe is general: an input writes state, visible reads it, and nothing reaches the agent until a Button is pressed.',
     },
     {
       title: 'Rich components from Roer\'s catalog',
@@ -300,12 +299,12 @@ export default {
     },
     {
       title: 'Lifecycle: delete, save and reuse a view',
-      where: 'Messages sub-tab',
+      where: 'The A2UI Inspector',
       summary: 'deleteSurface removes a view. In Roer, a view you like can be saved and shown again later with new data, because components and data are separate.',
       how: 'Surfaces are meant to be short-lived: an answer, a form, a review. Roer adds save_ui, which stores a createSurface under .roer/plugin-ui/bundles/<name>, and load_ui, which shows it again, optionally with a new data model. Each step of this course will be saved that way (neo4j-step-00, neo4j-step-01…), so you can reopen a lesson later. For something that should stay open and fetch its own data, Roer has extension tabs instead, which run real code. That is a different trade-off from A2UI.',
       file: 'envelope.json',
       snippet: `{ "version": "v1.0", "deleteSurface": { "surfaceId": "ping" } }`,
-      tryIt: 'Nothing to click here yet. When we finish step 0, I will save this lesson, and you can reopen it from Roer\'s list of saved views.',
+      tryIt: 'Switch to another session and back: the panel is empty. Open the A2UI Inspector and press Redraw in panel to put this lesson back.',
     },
   ],
 

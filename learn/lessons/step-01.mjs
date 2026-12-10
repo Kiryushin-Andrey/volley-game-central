@@ -131,7 +131,7 @@ export default {
     { id: 'ch-diff', component: 'DiffView', title: 'Step 1: the graph model ADR', diff: { path: '/diff' }, notes: { path: '/notes' } },
   ],
 
-  // The Learn sub-tab: only what is new on this step, after a short recap.
+  // The Generative UI tab: only what is new on this step, after a short recap.
   a2uiLessons: [
     {
       title: 'Recap: what step 0 covered',
