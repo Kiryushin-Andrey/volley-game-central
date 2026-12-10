@@ -139,6 +139,11 @@ The backend can be deployed using the provided Docker setup:
 docker-compose -f docker-compose.prod.yml up -d
 ```
 
+Backend container logs include a UTC timestamp on every line (for example,
+`2026-12-09T14:23:45.123Z Server is running on port 3000`), including npm output,
+migrations, and error stack traces. This takes effect after rebuilding and
+redeploying the application image.
+
 ### Telegram Mini App Deployment
 The Mini App is configured for deployment on Netlify/Vercel:
 ```sh
