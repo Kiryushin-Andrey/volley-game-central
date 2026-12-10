@@ -1,0 +1,13 @@
+{"q": "anna", "lucene": "*anna*", "postgres": ["Anna Smit", "Hannah Visser", "Johanna de Vries"], "neo4j": ["Anna Smit", "Hannah Visser", "Johanna de Vries"], "postgresMs": 1, "neo4jMs": 30, "same": true}
+{"q": "NNA", "lucene": "*nna*", "postgres": ["Anna Smit", "Hannah Visser", "Johanna de Vries"], "neo4j": ["Anna Smit", "Hannah Visser", "Johanna de Vries"], "postgresMs": 2, "neo4jMs": 6, "same": true}
+{"q": "a sm", "lucene": "*a* AND *sm*", "postgres": ["Anna Smit"], "neo4j": ["Anna Smit"], "postgresMs": 1, "neo4jMs": 21, "same": true}
+{"q": "dana+", "lucene": "*dana*", "postgres": ["Dana Kowalski"], "neo4j": ["Dana Kowalski"], "postgresMs": 2, "neo4jMs": 4, "same": true}
+{"q": "+", "lucene": null, "postgres": ["Dana Kowalski"], "neo4j": ["Dana Kowalski"], "postgresMs": 2, "neo4jMs": 22, "same": true}
+{"q": "jo_", "lucene": "*jo_*", "postgres": ["Johanna de Vries"], "neo4j": ["Johanna de Vries"], "postgresMs": 2, "neo4jMs": 4, "same": true, "note": "Postgres before the step 7 fix: % and _ were LIKE wildcards"}
+{"q": "zz", "lucene": "*zz*", "postgres": [], "neo4j": [], "postgresMs": 2, "neo4jMs": 4, "same": true}
+{"q": "_", "lucene": "*_*", "postgres": ["Anna Smit", "Bram Jansen", "Chen Li", "Dana Kowalski", "Erik Bakker", "Fatima El Amrani", "Hannah Visser", "Johanna de Vries"], "neo4j": ["Anna Smit", "Johanna de Vries"], "postgresMs": 1, "neo4jMs": 19, "same": false, "note": "Postgres before the step 7 fix: % and _ were LIKE wildcards"}
+{"q": "%", "lucene": null, "postgres": ["Anna Smit", "Bram Jansen", "Chen Li", "Dana Kowalski", "Erik Bakker", "Fatima El Amrani", "Hannah Visser", "Johanna de Vries"], "neo4j": [], "postgresMs": 1, "neo4jMs": 2, "same": false, "note": "Postgres before the step 7 fix: % and _ were LIKE wildcards"}
+{"q": "a_n", "lucene": "*a_n*", "postgres": ["Anna Smit", "Hannah Visser", "Johanna de Vries"], "neo4j": [], "postgresMs": 1, "neo4jMs": 4, "same": false, "note": "Postgres before the step 7 fix: % and _ were LIKE wildcards"}
+{"q":"_","lucene":"*_*","postgres":["Anna Smit","Johanna de Vries"],"neo4j":["Anna Smit","Johanna de Vries"],"postgresMs":2,"neo4jMs":6,"same":true}
+{"q":"%","lucene":null,"postgres":[],"neo4j":[],"postgresMs":2,"neo4jMs":2,"same":true}
+{"q":"a_n","lucene":"*a_n*","postgres":[],"neo4j":[],"postgresMs":1,"neo4jMs":4,"same":true}
