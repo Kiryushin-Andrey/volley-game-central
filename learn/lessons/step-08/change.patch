@@ -1,0 +1,588 @@
+diff --git a/backend/src/repositories/index.ts b/backend/src/repositories/index.ts
+index 7cd6d8c..51395de 100644
+--- a/backend/src/repositories/index.ts
++++ b/backend/src/repositories/index.ts
+@@ -2,7 +2,9 @@
+  * The one place that picks a storage implementation (learn/PLAN.md, D1: one STORAGE switch for the whole backend).
+  * Everything else imports repositories from here.
+  */
++import { pgAuthSessionRepository } from './postgres/pgAuthSessionRepository';
+ import { pgUserRepository } from './postgres/pgUserRepository';
++import type { AuthSessionRepository } from './authSessionRepository';
+ import type { UserRepository } from './userRepository';
+ 
+ export type Storage = 'postgres' | 'neo4j';
+@@ -18,5 +20,7 @@ if (storage !== 'postgres') {
+ }
+ 
+ export const userRepository: UserRepository = pgUserRepository;
++export const authSessionRepository: AuthSessionRepository = pgAuthSessionRepository;
+ 
+ export type { User, UserRepository, UserSearchResult, PlayerLevelUser, TelegramProfileFields } from './userRepository';
++export type { AuthSession, AuthSessionRepository } from './authSessionRepository';
+diff --git a/backend/src/routes/auth.ts b/backend/src/routes/auth.ts
+index f4b5e97..55084d5 100644
+--- a/backend/src/routes/auth.ts
++++ b/backend/src/routes/auth.ts
+@@ -1,11 +1,16 @@
+ import express from 'express';
+ import { randomUUID } from 'crypto';
+ import { db } from '../db';
+-import { authSessions, users } from '../db/schema';
+-import { and, desc, eq, gt, lt, sql } from 'drizzle-orm';
++import { users } from '../db/schema';
++import { and, eq, sql } from 'drizzle-orm';
+ import { sendSms } from '../services/smsService';
+ import jwt from 'jsonwebtoken';
+ import { isDevMode, logDevMode } from '../utils/devMode';
++import { authSessionRepository } from '../repositories';
++
++// The sessions below go through AuthSessionRepository (step 8), so they work on either storage. The users-table
++// queries (phone lookup, display-name uniqueness, user creation) stay on Drizzle for now: UserRepository does not
++// have those methods yet, and the whole backend switches storage at once (learn/PLAN.md, D1, step 13).
+ 
+ const router = express.Router();
+ 
+@@ -41,24 +46,15 @@ router.post('/start', async (req, res) => {
+ 
+     // Rate limit: prohibit if 3 or more sessions in last 2 hours for this phone
+     const windowStart = new Date(Date.now() - RATE_LIMIT_WINDOW_MS);
+-    const recentCountRows = await db
+-      .select({ cnt: sql<number>`count(*)` })
+-      .from(authSessions)
+-      .where(and(eq(authSessions.phoneNumber, normalized), gt(authSessions.createdAt, windowStart)));
+-    const recentCount = recentCountRows[0]?.cnt ?? 0;
++    const recentCount = await authSessionRepository.countRecent(normalized, windowStart);
+     if (recentCount >= RATE_LIMIT_MAX_SESSIONS) {
+       return res.status(429).json({ error: 'Too many authentication attempts. Please try again later.' });
+     }
+ 
+     // Cooldown: check the most recent session for this phone
+-    const latestRows = await db
+-      .select()
+-      .from(authSessions)
+-      .where(eq(authSessions.phoneNumber, normalized))
+-      .orderBy(desc(authSessions.createdAt))
+-      .limit(1);
+-    if (latestRows.length > 0) {
+-      const lastTs = new Date(latestRows[0].createdAt as Date).getTime();
++    const latest = await authSessionRepository.findLatest(normalized);
++    if (latest) {
++      const lastTs = new Date(latest.createdAt as Date).getTime();
+       const nowTs = Date.now();
+       const elapsed = nowTs - lastTs;
+       if (elapsed < RESEND_COOLDOWN_MS) {
+@@ -69,17 +65,11 @@ router.post('/start', async (req, res) => {
+     }
+ 
+     // Cleanup: drop sessions for this phone older than 2 hours
+-    await db
+-      .delete(authSessions)
+-      .where(and(eq(authSessions.phoneNumber, normalized), lt(authSessions.createdAt, windowStart)));
++    await authSessionRepository.deleteOlderThan(normalized, windowStart);
+ 
+     // Create new session
+     const sessionId = randomUUID();
+-    await db.insert(authSessions).values({
+-      id: sessionId,
+-      phoneNumber: normalized,
+-      authCode: code,
+-    });
++    await authSessionRepository.create({ id: sessionId, phoneNumber: normalized, authCode: code });
+ 
+     // Send SMS
+     const appName = process.env.APP_NAME || 'VolleyBot';
+@@ -104,11 +94,10 @@ router.post('/verify', async (req, res) => {
+     }
+ 
+     // Fetch session
+-    const sessionRows = await db.select().from(authSessions).where(eq(authSessions.id, sessionId));
+-    if (sessionRows.length === 0) {
++    const session = await authSessionRepository.findById(sessionId);
++    if (!session) {
+       return res.status(404).json({ error: 'Session not found' });
+     }
+-    const session = sessionRows[0]
+ 
+     // Validate code
+     if (!session.authCode || session.authCode !== code) {
+@@ -131,10 +120,7 @@ router.post('/verify', async (req, res) => {
+       const token = jwt.sign({ userId }, secret, { expiresIn: '30d' });
+ 
+       // Invalidate the code (do not delete the row)
+-      await db
+-        .update(authSessions)
+-        .set({ authCode: null })
+-        .where(eq(authSessions.id, sessionId));
++      await authSessionRepository.invalidateCode(sessionId);
+ 
+       // Set HttpOnly cookie for 30 days
+       const monthMs = 30 * 24 * 60 * 60 * 1000;
+@@ -148,10 +134,7 @@ router.post('/verify', async (req, res) => {
+       return res.json({ success: true, userExists: true });
+     } else {
+       // Mark session as creating new user and invalidate the code
+-      await db
+-        .update(authSessions)
+-        .set({ creatingNewUser: true, authCode: null })
+-        .where(eq(authSessions.id, sessionId));
++      await authSessionRepository.startCreatingNewUser(sessionId);
+ 
+       return res.json({ success: true, userExists: false, creatingNewUser: true });
+     }
+@@ -184,11 +167,11 @@ router.post('/check-display-name', async (req, res) => {
+     }
+ 
+     // Validate session and state
+-    const sessionRows = await db.select().from(authSessions).where(eq(authSessions.id, sessionId));
+-    if (sessionRows.length === 0) {
++    const session = await authSessionRepository.findById(sessionId);
++    if (!session) {
+       return res.status(404).json({ error: 'Session not found' });
+     }
+-    if (!sessionRows[0].creatingNewUser) {
++    if (!session.creatingNewUser) {
+       return res.status(400).json({ error: 'Session is not in user creation mode' });
+     }
+ 
+@@ -226,11 +209,10 @@ router.post('/create-user', async (req, res) => {
+     }
+ 
+     // Fetch session
+-    const sessionRows = await db.select().from(authSessions).where(eq(authSessions.id, sessionId));
+-    if (sessionRows.length === 0) {
++    const session = await authSessionRepository.findById(sessionId);
++    if (!session) {
+       return res.status(404).json({ error: 'Session not found' });
+     }
+-    const session = sessionRows[0];
+ 
+     // Ensure the session is in creating new user state
+     if (!session.creatingNewUser) {
+@@ -256,10 +238,7 @@ router.post('/create-user', async (req, res) => {
+       .returning();
+ 
+     // Consume the session by erasing the code and clearing creatingNewUser flag
+-    await db
+-      .update(authSessions)
+-      .set({ authCode: null, creatingNewUser: false })
+-      .where(eq(authSessions.id, sessionId));
++    await authSessionRepository.consume(sessionId);
+ 
+     // Issue JWT cookie
+     const secret = process.env.JWT_SECRET;
+diff --git a/backend/src/repositories/authSessionRepository.ts b/backend/src/repositories/authSessionRepository.ts
+new file mode 100644
+--- /dev/null
++++ b/backend/src/repositories/authSessionRepository.ts
+@@ -0,0 +1,38 @@
++/**
++ * The auth-session port: a phone login in progress, from /auth/start to /auth/create-user (learn/PLAN.md, step 8).
++ * Implementations: repositories/postgres/pgAuthSessionRepository.ts and repositories/neo4j/neo4jAuthSessionRepository.ts.
++ * One contract suite (authSessionRepository.contract.ts) runs against both.
++ *
++ * A session is a standalone record with no relationships: on Neo4j it is a (:AuthSession) node whose only
++ * identity is its UUID. Types here are storage-neutral on purpose, like the users port.
++ */
++
++/** A phone login in progress. */
++export interface AuthSession {
++  /** UUID, generated by the caller (the routes), as in Postgres. */
++  id: string;
++  phoneNumber: string;
++  /** The 6-digit code, or null once it has been used (erased, not kept). */
++  authCode: string | null;
++  /** True between a successful /verify for a phone that has no user and /create-user. */
++  creatingNewUser: boolean;
++  createdAt: Date | null;
++}
++
++export interface AuthSessionRepository {
++  /** How many sessions for this phone were created after `since` (the rate-limit window). */
++  countRecent(phoneNumber: string, since: Date): Promise<number>;
++  /** The newest session for this phone (the resend cooldown), or null. */
++  findLatest(phoneNumber: string): Promise<AuthSession | null>;
++  /** Delete the sessions for this phone created before `before`; returns how many went. */
++  deleteOlderThan(phoneNumber: string, before: Date): Promise<number>;
++  /** Start a session. `createdAt` is now unless given (the contract ages sessions on purpose). */
++  create(input: { id: string; phoneNumber: string; authCode: string; createdAt?: Date }): Promise<AuthSession>;
++  findById(id: string): Promise<AuthSession | null>;
++  /** Erase the code but keep the session: the code was used. */
++  invalidateCode(id: string): Promise<void>;
++  /** The phone has no user: mark the session as creating one, and erase the code. */
++  startCreatingNewUser(id: string): Promise<void>;
++  /** User creation finished: erase the code and clear the flag. */
++  consume(id: string): Promise<void>;
++}
+\ No newline at end of file
+diff --git a/backend/src/repositories/authSessionRepository.contract.ts b/backend/src/repositories/authSessionRepository.contract.ts
+new file mode 100644
+--- /dev/null
++++ b/backend/src/repositories/authSessionRepository.contract.ts
+@@ -0,0 +1,136 @@
++import { after, before, describe, it, type TestContext } from 'node:test';
++import assert from 'node:assert/strict';
++import { randomUUID } from 'node:crypto';
++import type { AuthSessionRepository } from './authSessionRepository';
++
++/**
++ * The AuthSessionRepository contract: one set of tests that every implementation must pass, run once per storage by
++ * authSessionRepository.test.ts. The sessions under test get phone numbers starting with this run's prefix, and the
++ * harness deletes them all afterwards, so the suite can run against a development database.
++ *
++ * Sessions are aged on purpose (create() takes a createdAt), because the interesting questions are about time:
++ * the rate-limit window, the resend cooldown, and deleting by age.
++ */
++export type ContractHarness = {
++  name: string;
++  repo: AuthSessionRepository;
++  /** False skips the suite (no database reachable). */
++  available(): Promise<boolean>;
++  /** Migrations or schema, before the first test. */
++  setup(): Promise<void>;
++  /** Delete every session whose phoneNumber starts with `prefix`. */
++  cleanup(prefix: string): Promise<void>;
++  /** Close connections after the suite. */
++  close(): Promise<void>;
++};
++
++export function authSessionRepositoryContract(h: ContractHarness) {
++  describe(`AuthSessionRepository contract: ${h.name}`, () => {
++    const prefix = `contract-${h.name}-${Date.now()}-`;
++    let up = false;
++    let n = 0;
++    const phone = (label: string) => `+31${prefix}${label}-${n++}`;
++    const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000);
++    const skipUnlessUp = (t: TestContext) => {
++      if (!up) t.skip(`no ${h.name} reachable`);
++      return up;
++    };
++    const newSession = (phoneNumber: string, extra: { authCode?: string | null; createdAt?: Date } = {}) =>
++      h.repo.create({ id: randomUUID(), phoneNumber, authCode: extra.authCode ?? '123456', createdAt: extra.createdAt });
++
++    before(async () => {
++      up = await h.available();
++      if (up) await h.setup();
++    });
++    after(async () => {
++      if (up) await h.cleanup(prefix);
++      await h.close();
++    });
++
++    it('creates a session with its defaults, and finds it by id', async (t) => {
++      if (!skipUnlessUp(t)) return;
++      const at = new Date('2026-12-14T10:00:00.123Z');
++      const created = await newSession(phone('create'), { createdAt: at });
++      assert.equal(typeof created.id, 'string');
++      assert.ok(created.id.length > 0);
++      assert.equal(created.authCode, '123456');
++      assert.equal(created.creatingNewUser, false);
++      assert.equal(created.createdAt?.getTime(), at.getTime());
++      assert.deepEqual(await h.repo.findById(created.id), created);
++    });
++
++    it('gives each session a new id, and returns null for ids that do not exist', async (t) => {
++      if (!skipUnlessUp(t)) return;
++      const a = await newSession(phone('id-a'));
++      const b = await newSession(phone('id-b'));
++      assert.notEqual(a.id, b.id);
++      assert.equal(await h.repo.findById(randomUUID()), null);
++    });
++
++    it('counts only the sessions created after the window start', async (t) => {
++      if (!skipUnlessUp(t)) return;
++      const p = phone('count');
++      const since = minutesAgo(120);
++      assert.equal(await h.repo.countRecent(p, since), 0, 'none yet');
++      await newSession(p, { createdAt: minutesAgo(180) }); // outside the window
++      await newSession(p, { createdAt: minutesAgo(90) }); // inside
++      await newSession(p, { createdAt: minutesAgo(1) }); // inside
++      await newSession(phone('other'), { createdAt: minutesAgo(1) }); // another phone
++      assert.equal(await h.repo.countRecent(p, since), 2);
++    });
++
++    it('finds the newest session for a phone, for the resend cooldown', async (t) => {
++      if (!skipUnlessUp(t)) return;
++      const p = phone('latest');
++      assert.equal(await h.repo.findLatest(p), null);
++      const older = await newSession(p, { createdAt: minutesAgo(30) });
++      const newest = await newSession(p, { createdAt: minutesAgo(1) });
++      const found = await h.repo.findLatest(p);
++      assert.equal(found?.id, newest.id);
++      assert.notEqual(found?.id, older.id);
++    });
++
++    it('deletes only the older sessions of one phone, and says how many went', async (t) => {
++      if (!skipUnlessUp(t)) return;
++      const p = phone('purge');
++      const other = phone('purge-other');
++      const before = minutesAgo(60);
++      await newSession(p, { createdAt: minutesAgo(120) });
++      await newSession(p, { createdAt: minutesAgo(90) });
++      await newSession(p, { createdAt: minutesAgo(10) });
++      await newSession(other, { createdAt: minutesAgo(120) });
++      assert.equal(await h.repo.deleteOlderThan(p, before), 2);
++      assert.equal(await h.repo.countRecent(p, new Date(0)), 1, 'the young one stays');
++      assert.equal(await h.repo.countRecent(other, new Date(0)), 1, 'another phone is untouched');
++      assert.equal(await h.repo.deleteOlderThan(p, before), 0, 'nothing left to delete');
++    });
++
++    it('erases the code but keeps the session when it is invalidated', async (t) => {
++      if (!skipUnlessUp(t)) return;
++      const s = await newSession(phone('invalidate'));
++      await h.repo.invalidateCode(s.id);
++      const after = await h.repo.findById(s.id);
++      assert.equal(after?.authCode, null);
++      assert.equal(after?.creatingNewUser, false, 'the rest of the session stays');
++    });
++
++    it('marks a session as creating a new user, erasing the code', async (t) => {
++      if (!skipUnlessUp(t)) return;
++      const s = await newSession(phone('creating'));
++      await h.repo.startCreatingNewUser(s.id);
++      const after = await h.repo.findById(s.id);
++      assert.equal(after?.creatingNewUser, true);
++      assert.equal(after?.authCode, null);
++    });
++
++    it('consumes a session: no code, no flag', async (t) => {
++      if (!skipUnlessUp(t)) return;
++      const s = await newSession(phone('consume'));
++      await h.repo.startCreatingNewUser(s.id);
++      await h.repo.consume(s.id);
++      const after = await h.repo.findById(s.id);
++      assert.equal(after?.authCode, null);
++      assert.equal(after?.creatingNewUser, false);
++    });
++  });
++}
+\ No newline at end of file
+diff --git a/backend/src/repositories/authSessionRepository.test.ts b/backend/src/repositories/authSessionRepository.test.ts
+new file mode 100644
+--- /dev/null
++++ b/backend/src/repositories/authSessionRepository.test.ts
+@@ -0,0 +1,51 @@
++import { sql } from 'drizzle-orm';
++import { db, pool } from '../db';
++import { migrateTestDatabase } from '../db/migrateForTests';
++import { closeDriver, getDriver, neo4jDatabase } from '../neo4j/driver';
++import { ensureSchema } from '../neo4j/schema';
++import { authSessionRepositoryContract } from './authSessionRepository.contract';
++import { neo4jAuthSessionRepository } from './neo4j/neo4jAuthSessionRepository';
++import { pgAuthSessionRepository } from './postgres/pgAuthSessionRepository';
++
++// The same contract, once per storage (learn/PLAN.md, D1).
++
++authSessionRepositoryContract({
++  name: 'postgres',
++  repo: pgAuthSessionRepository,
++  async available() {
++    try {
++      await db.execute(sql`select 1`);
++      return true;
++    } catch {
++      return false;
++    }
++  },
++  setup: migrateTestDatabase,
++  async cleanup(prefix) {
++    await db.execute(sql`delete from auth_sessions where phone_number like ${`${prefix}%`}`);
++  },
++  close: () => pool.end(),
++});
++
++authSessionRepositoryContract({
++  name: 'neo4j',
++  repo: neo4jAuthSessionRepository,
++  async available() {
++    try {
++      await getDriver().verifyConnectivity();
++      return true;
++    } catch {
++      return false;
++    }
++  },
++  setup: ensureSchema,
++  async cleanup(prefix) {
++    const session = getDriver().session({ database: neo4jDatabase() });
++    try {
++      await session.run('MATCH (s:AuthSession) WHERE s.phoneNumber STARTS WITH $prefix DELETE s', { prefix });
++    } finally {
++      await session.close();
++    }
++  },
++  close: closeDriver,
++});
+\ No newline at end of file
+diff --git a/backend/src/repositories/neo4j/neo4jAuthSessionRepository.ts b/backend/src/repositories/neo4j/neo4jAuthSessionRepository.ts
+new file mode 100644
+--- /dev/null
++++ b/backend/src/repositories/neo4j/neo4jAuthSessionRepository.ts
+@@ -0,0 +1,97 @@
++import type { ManagedTransaction } from 'neo4j-driver';
++import { booleanField, dateOrNullField, fromDate, recordMapper, stringField, stringOrNullField } from '../../neo4j/mappers';
++import { read, write } from '../../neo4j/tx';
++import type { AuthSession, AuthSessionRepository } from '../authSessionRepository';
++
++type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
++
++/**
++ * AuthSessionRepository on Neo4j (learn/PLAN.md, step 8). A session is a (:AuthSession) node and nothing else:
++ * no relationships, its UUID as a string property, and no integer sequence (step 6 is for the areas with integer ids).
++ * The constraints and the phone index already exist (step 5: auth_session_id, auth_session_phone).
++ */
++
++/** The session as one map; Neo4j stores no nulls, so an erased code reads back as absent, and the codec turns it into null. */
++const SESSION_MAP = `s { .id, .phoneNumber, .authCode, .creatingNewUser, .createdAt }`;
++
++const toSession = recordMapper({
++  id: stringField,
++  phoneNumber: stringField,
++  authCode: stringOrNullField,
++  creatingNewUser: booleanField(false),
++  createdAt: dateOrNullField,
++});
++const sessionMatchesSession: Same<AuthSession, ReturnType<typeof toSession>> = true;
++void sessionMatchesSession;
++
++async function oneSession(tx: ManagedTransaction, params: Record<string, unknown>): Promise<AuthSession | null> {
++  const result = await tx.run(`MATCH (s:AuthSession {id: $id}) RETURN ${SESSION_MAP} AS session`, params);
++  return result.records.length ? toSession(result.records[0].get('session')) : null;
++}
++
++export const neo4jAuthSessionRepository: AuthSessionRepository = {
++  countRecent: (phoneNumber, since) =>
++    read((tx) =>
++      tx
++        .run(
++          `MATCH (s:AuthSession {phoneNumber: $phoneNumber})
++           WHERE s.createdAt > $since
++           RETURN count(s) AS n`,
++          { phoneNumber, since: fromDate(since) },
++        )
++        .then((r) => Number(r.records[0].get('n'))),
++    ),
++
++  findLatest: (phoneNumber) =>
++    read(async (tx) => {
++      const result = await tx.run(
++        `MATCH (s:AuthSession {phoneNumber: $phoneNumber})
++         WITH s ORDER BY s.createdAt DESC
++         LIMIT 1
++         RETURN ${SESSION_MAP} AS session`,
++        { phoneNumber },
++      );
++      return result.records.length ? toSession(result.records[0].get('session')) : null;
++    }),
++
++  deleteOlderThan: (phoneNumber, before) =>
++    write((tx) =>
++      tx
++        .run(
++          `MATCH (s:AuthSession {phoneNumber: $phoneNumber})
++           WHERE s.createdAt < $before
++           DELETE s
++           RETURN count(s) AS deleted`,
++          { phoneNumber, before: fromDate(before) },
++        )
++        .then((r) => Number(r.records[0].get('deleted'))),
++    ),
++
++  create: ({ id, phoneNumber, authCode, createdAt }) =>
++    write(async (tx) => {
++      const result = await tx.run(
++        `CREATE (s:AuthSession {
++           id: $id, phoneNumber: $phoneNumber, authCode: $authCode,
++           creatingNewUser: false, createdAt: $createdAt
++         })
++         RETURN ${SESSION_MAP} AS session`,
++        { id, phoneNumber, authCode, createdAt: fromDate(createdAt ?? new Date()) },
++      );
++      return toSession(result.records[0].get('session'))!;
++    }),
++
++  findById: (id) => read((tx) => oneSession(tx, { id })),
++
++  invalidateCode: (id) =>
++    write((tx) => tx.run('MATCH (s:AuthSession {id: $id}) SET s.authCode = null', { id }).then(() => undefined)),
++
++  startCreatingNewUser: (id) =>
++    write((tx) =>
++      tx.run('MATCH (s:AuthSession {id: $id}) SET s.creatingNewUser = true, s.authCode = null', { id }).then(() => undefined),
++    ),
++
++  consume: (id) =>
++    write((tx) =>
++      tx.run('MATCH (s:AuthSession {id: $id}) SET s.authCode = null, s.creatingNewUser = false', { id }).then(() => undefined),
++    ),
++};
+\ No newline at end of file
+diff --git a/backend/src/repositories/postgres/pgAuthSessionRepository.ts b/backend/src/repositories/postgres/pgAuthSessionRepository.ts
+new file mode 100644
+--- /dev/null
++++ b/backend/src/repositories/postgres/pgAuthSessionRepository.ts
+@@ -0,0 +1,63 @@
++import { and, desc, eq, gt, lt, sql, type InferSelectModel } from 'drizzle-orm';
++import { db } from '../../db';
++import { authSessions } from '../../db/schema';
++import type { AuthSession, AuthSessionRepository } from '../authSessionRepository';
++
++// The storage-neutral AuthSession must stay exactly the auth_sessions row; this line stops compiling if they drift.
++type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
++const sessionMatchesRow: Same<AuthSession, InferSelectModel<typeof authSessions>> = true;
++void sessionMatchesRow;
++
++/** AuthSessionRepository on PostgreSQL, through Drizzle. The queries are the ones routes/auth.ts used to run itself. */
++export const pgAuthSessionRepository: AuthSessionRepository = {
++  async countRecent(phoneNumber, since) {
++    const rows = await db
++      .select({ cnt: sql<number>`count(*)` })
++      .from(authSessions)
++      .where(and(eq(authSessions.phoneNumber, phoneNumber), gt(authSessions.createdAt, since)));
++    // node-postgres returns count(*) as a string (bigint); the old route compared with >= and never noticed.
++    return Number(rows[0]?.cnt ?? 0);
++  },
++
++  async findLatest(phoneNumber) {
++    const rows = await db
++      .select()
++      .from(authSessions)
++      .where(eq(authSessions.phoneNumber, phoneNumber))
++      .orderBy(desc(authSessions.createdAt))
++      .limit(1);
++    return rows[0] || null;
++  },
++
++  async deleteOlderThan(phoneNumber, before) {
++    const deleted = await db
++      .delete(authSessions)
++      .where(and(eq(authSessions.phoneNumber, phoneNumber), lt(authSessions.createdAt, before)))
++      .returning({ id: authSessions.id });
++    return deleted.length;
++  },
++
++  async create({ id, phoneNumber, authCode, createdAt }) {
++    const values: typeof authSessions.$inferInsert = { id, phoneNumber, authCode };
++    if (createdAt) values.createdAt = createdAt;
++    const rows = await db.insert(authSessions).values(values).returning();
++    return rows[0];
++  },
++
++  async findById(id) {
++    const rows = await db.select().from(authSessions).where(eq(authSessions.id, id)).limit(1);
++    return rows[0] || null;
++  },
++
++  async invalidateCode(id) {
++    await db.update(authSessions).set({ authCode: null }).where(eq(authSessions.id, id));
++  },
++
++  async startCreatingNewUser(id) {
++    await db.update(authSessions).set({ creatingNewUser: true, authCode: null }).where(eq(authSessions.id, id));
++  },
++
++  async consume(id) {
++    await db.update(authSessions).set({ authCode: null, creatingNewUser: false }).where(eq(authSessions.id, id));
++  },
++};
+\ No newline at end of file

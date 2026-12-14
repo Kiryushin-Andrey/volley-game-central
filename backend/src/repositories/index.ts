@@ -2,7 +2,9 @@
  * The one place that picks a storage implementation (learn/PLAN.md, D1: one STORAGE switch for the whole backend).
  * Everything else imports repositories from here.
  */
+import { pgAuthSessionRepository } from './postgres/pgAuthSessionRepository';
 import { pgUserRepository } from './postgres/pgUserRepository';
+import type { AuthSessionRepository } from './authSessionRepository';
 import type { UserRepository } from './userRepository';
 
 export type Storage = 'postgres' | 'neo4j';
@@ -18,5 +20,7 @@ if (storage !== 'postgres') {
 }
 
 export const userRepository: UserRepository = pgUserRepository;
+export const authSessionRepository: AuthSessionRepository = pgAuthSessionRepository;
 
 export type { User, UserRepository, UserSearchResult, PlayerLevelUser, TelegramProfileFields } from './userRepository';
+export type { AuthSession, AuthSessionRepository } from './authSessionRepository';

@@ -21,9 +21,10 @@ and carries on. Update "Progress" below at the end of every step.
 | 5 · Schema without migrations | **done** (2026-12-09) | `backend/src/neo4j/schema.ts`: 8 uniqueness constraints (composite for AdminSlot: node keys are Enterprise), 5 indexes incl. a full-text `user_search` (from the person's question: text indexes would not serve case-insensitive search); `npm run neo4j:schema`; 78/78 tests (Neo4j tests skip without it). |
 | 6 · Integer IDs | **done** (2026-12-09) | `backend/src/neo4j/ids.ts`: `nextId` (one statement under the node's lock; no gaps) and `ensureSequenceAtLeast`; `sequence_name` constraint. Race lab: read-then-write gave 58 duplicates among 60 writers, the safe statement none. 82/82 tests. |
 | 7 · Users on Neo4j | **done** (2026-12-14) | `Neo4jUserRepository` + one contract run on both databases (9/9 each), the Postgres LIKE-escaping fix, and the codec refactor from the person's question about `unknown` (per-field parsers + `recordMapper` in `mappers.ts`, `Same` guards in the readers): 101/101 tests. Open: the quiz (4/4) and the unblock exercise were never sent from the panel. |
-| 8–16 | not started | |
+| 8 · Auth sessions | **done** (2026-12-14) | `AuthSessionRepository` port + both implementations + contract (8/8 each); `routes/auth.ts` rewired to the port (its users-table queries stay on Drizzle until UserRepository grows those methods, D1). The contract caught node-postgres returning `count(*)` as a string. Lesson on the panel: the purge form (DateTimeInput + CheckBox + Button) and 7 review notes. Open: the person works through the lesson. |
+| 9–16 | not started | |
 
-Current step: **8**. Step 7 is committed. Next action: write `learn/lessons/step-08.mjs` from the brief below, implement `AuthSessionRepository` in both databases with its contract test, rewire `routes/auth.ts`, and show the lesson (`send step-08 --full`). With `STORAGE=neo4j` the app still cannot run (D1) until step 13.
+Current step: **8**, lesson shown, code committed. Next action: the person works through the lesson. On `purgeSessions` {before, onlyUnused}: `running: true` and send, `node learn/lessons/step-08/purge.mjs '<before>' '<onlyUnused>'`, then the outcome at `/purgeResult` and `running: false` and send. On the notes: `action step-08`, record in `step-08/review.json` (a question gets the person's text and my reply under `replies`), and send. On Apply: it will say "Already applied" — the patch is in the tree and committed.
 
 ## The steps
 

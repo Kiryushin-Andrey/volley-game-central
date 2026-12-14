@@ -1,11 +1,16 @@
 import express from 'express';
 import { randomUUID } from 'crypto';
 import { db } from '../db';
-import { authSessions, users } from '../db/schema';
-import { and, desc, eq, gt, lt, sql } from 'drizzle-orm';
+import { users } from '../db/schema';
+import { and, eq, sql } from 'drizzle-orm';
 import { sendSms } from '../services/smsService';
 import jwt from 'jsonwebtoken';
 import { isDevMode, logDevMode } from '../utils/devMode';
+import { authSessionRepository } from '../repositories';
+
+// The sessions below go through AuthSessionRepository (step 8), so they work on either storage. The users-table
+// queries (phone lookup, display-name uniqueness, user creation) stay on Drizzle for now: UserRepository does not
+// have those methods yet, and the whole backend switches storage at once (learn/PLAN.md, D1, step 13).
 
 const router = express.Router();
 
@@ -41,24 +46,15 @@ router.post('/start', async (req, res) => {
 
     // Rate limit: prohibit if 3 or more sessions in last 2 hours for this phone
     const windowStart = new Date(Date.now() - RATE_LIMIT_WINDOW_MS);
-    const recentCountRows = await db
-      .select({ cnt: sql<number>`count(*)` })
-      .from(authSessions)
-      .where(and(eq(authSessions.phoneNumber, normalized), gt(authSessions.createdAt, windowStart)));
-    const recentCount = recentCountRows[0]?.cnt ?? 0;
+    const recentCount = await authSessionRepository.countRecent(normalized, windowStart);
     if (recentCount >= RATE_LIMIT_MAX_SESSIONS) {
       return res.status(429).json({ error: 'Too many authentication attempts. Please try again later.' });
     }
 
     // Cooldown: check the most recent session for this phone
-    const latestRows = await db
-      .select()
-      .from(authSessions)
-      .where(eq(authSessions.phoneNumber, normalized))
-      .orderBy(desc(authSessions.createdAt))
-      .limit(1);
-    if (latestRows.length > 0) {
-      const lastTs = new Date(latestRows[0].createdAt as Date).getTime();
+    const latest = await authSessionRepository.findLatest(normalized);
+    if (latest) {
+      const lastTs = new Date(latest.createdAt as Date).getTime();
       const nowTs = Date.now();
       const elapsed = nowTs - lastTs;
       if (elapsed < RESEND_COOLDOWN_MS) {
@@ -69,17 +65,11 @@ router.post('/start', async (req, res) => {
     }
 
     // Cleanup: drop sessions for this phone older than 2 hours
-    await db
-      .delete(authSessions)
-      .where(and(eq(authSessions.phoneNumber, normalized), lt(authSessions.createdAt, windowStart)));
+    await authSessionRepository.deleteOlderThan(normalized, windowStart);
 
     // Create new session
     const sessionId = randomUUID();
-    await db.insert(authSessions).values({
-      id: sessionId,
-      phoneNumber: normalized,
-      authCode: code,
-    });
+    await authSessionRepository.create({ id: sessionId, phoneNumber: normalized, authCode: code });
 
     // Send SMS
     const appName = process.env.APP_NAME || 'VolleyBot';
@@ -104,11 +94,10 @@ router.post('/verify', async (req, res) => {
     }
 
     // Fetch session
-    const sessionRows = await db.select().from(authSessions).where(eq(authSessions.id, sessionId));
-    if (sessionRows.length === 0) {
+    const session = await authSessionRepository.findById(sessionId);
+    if (!session) {
       return res.status(404).json({ error: 'Session not found' });
     }
-    const session = sessionRows[0]
 
     // Validate code
     if (!session.authCode || session.authCode !== code) {
@@ -131,10 +120,7 @@ router.post('/verify', async (req, res) => {
       const token = jwt.sign({ userId }, secret, { expiresIn: '30d' });
 
       // Invalidate the code (do not delete the row)
-      await db
-        .update(authSessions)
-        .set({ authCode: null })
-        .where(eq(authSessions.id, sessionId));
+      await authSessionRepository.invalidateCode(sessionId);
 
       // Set HttpOnly cookie for 30 days
       const monthMs = 30 * 24 * 60 * 60 * 1000;
@@ -148,10 +134,7 @@ router.post('/verify', async (req, res) => {
       return res.json({ success: true, userExists: true });
     } else {
       // Mark session as creating new user and invalidate the code
-      await db
-        .update(authSessions)
-        .set({ creatingNewUser: true, authCode: null })
-        .where(eq(authSessions.id, sessionId));
+      await authSessionRepository.startCreatingNewUser(sessionId);
 
       return res.json({ success: true, userExists: false, creatingNewUser: true });
     }
@@ -184,11 +167,11 @@ router.post('/check-display-name', async (req, res) => {
     }
 
     // Validate session and state
-    const sessionRows = await db.select().from(authSessions).where(eq(authSessions.id, sessionId));
-    if (sessionRows.length === 0) {
+    const session = await authSessionRepository.findById(sessionId);
+    if (!session) {
       return res.status(404).json({ error: 'Session not found' });
     }
-    if (!sessionRows[0].creatingNewUser) {
+    if (!session.creatingNewUser) {
       return res.status(400).json({ error: 'Session is not in user creation mode' });
     }
 
@@ -226,11 +209,10 @@ router.post('/create-user', async (req, res) => {
     }
 
     // Fetch session
-    const sessionRows = await db.select().from(authSessions).where(eq(authSessions.id, sessionId));
-    if (sessionRows.length === 0) {
+    const session = await authSessionRepository.findById(sessionId);
+    if (!session) {
       return res.status(404).json({ error: 'Session not found' });
     }
-    const session = sessionRows[0];
 
     // Ensure the session is in creating new user state
     if (!session.creatingNewUser) {
@@ -256,10 +238,7 @@ router.post('/create-user', async (req, res) => {
       .returning();
 
     // Consume the session by erasing the code and clearing creatingNewUser flag
-    await db
-      .update(authSessions)
-      .set({ authCode: null, creatingNewUser: false })
-      .where(eq(authSessions.id, sessionId));
+    await authSessionRepository.consume(sessionId);
 
     // Issue JWT cookie
     const secret = process.env.JWT_SECRET;
