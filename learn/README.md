@@ -20,15 +20,10 @@ and carries on. Update "Progress" below at the end of every step.
 | 4 · Driver fundamentals | **done** (2026-12-06) | `backend/src/neo4j/`: one lazy driver, `read`/`write` over transaction functions, mappers for the float, 64-bit integer and UTC traps (plus invalid dates, from the person's playground try); 72/72 tests. |
 | 5 · Schema without migrations | **done** (2026-12-09) | `backend/src/neo4j/schema.ts`: 8 uniqueness constraints (composite for AdminSlot: node keys are Enterprise), 5 indexes incl. a full-text `user_search` (from the person's question: text indexes would not serve case-insensitive search); `npm run neo4j:schema`; 78/78 tests (Neo4j tests skip without it). |
 | 6 · Integer IDs | **done** (2026-12-09) | `backend/src/neo4j/ids.ts`: `nextId` (one statement under the node's lock; no gaps) and `ensureSequenceAtLeast`; `sequence_name` constraint. Race lab: read-then-write gave 58 duplicates among 60 writers, the safe statement none. 82/82 tests. |
-| 7 · Users on Neo4j | in progress | |
+| 7 · Users on Neo4j | **done** (2026-12-14) | `Neo4jUserRepository` + one contract run on both databases (9/9 each), the Postgres LIKE-escaping fix, and the codec refactor from the person's question about `unknown` (per-field parsers + `recordMapper` in `mappers.ts`, `Same` guards in the readers): 101/101 tests. Open: the quiz (4/4) and the unblock exercise were never sent from the panel. |
 | 8–16 | not started | |
 
-Current step: **7**. `Neo4jUserRepository`, the contract (`userRepository.contract.ts`, run by `userRepository.test.ts`
-on both databases) and a fix to the Postgres search (LIKE wildcards were not escaped) were written, checked (100/100;
-contract 9/9 on each) and saved as `learn/lessons/step-07/change.patch`. Next action: the person works through the
-lesson. On `userSearch` {q}: `running: true` and send, `node learn/lessons/step-07/search.mjs '<q>' >> step-07/searches.jsonl`,
-`running: false` and send. On the exercise: run their Cypher in the sandbox on a blocked and an unblocked user.
-On Apply: `apply step-07`, tsc and the tests.
+Current step: **8**. Step 7 is committed. Next action: write `learn/lessons/step-08.mjs` from the brief below, implement `AuthSessionRepository` in both databases with its contract test, rewire `routes/auth.ts`, and show the lesson (`send step-08 --full`). With `STORAGE=neo4j` the app still cannot run (D1) until step 13.
 
 ## The steps
 

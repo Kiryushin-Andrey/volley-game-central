@@ -110,7 +110,7 @@ const methods = [
 
 export default {
   surfaceId: 'neo4j-step-07',
-  userKeys: ['quiz1', 'quiz2', 'quiz3', 'exercise', 'checklist', 'q'],
+  userKeys: ['quiz1', 'quiz2', 'quiz3', 'quiz4', 'exercise', 'checklist', 'q'],
   livePaths: [
     { path: '/q', from: 'q-search (TextField, search)' },
     { path: '/quiz1/0', from: 'quiz1 (ChoicePicker)' },
@@ -132,9 +132,18 @@ export default {
     { id: 'b-tests', component: 'Badge', text: { path: '/checks/tests' }, tone: 'success' },
 
     // ── Concept ──
-    { id: 'tab-concept', component: 'Column', align: 'stretch', children: ['c-intro', 'c-shape', 'c-points-h', 'c-points', 'c-check-h', 'c-checklist'] },
+    { id: 'tab-concept', component: 'Column', align: 'stretch', children: ['c-intro', 'c-shape-h', 'c-pg-h', 'c-row', 'c-row-note', 'c-div', 'c-neo-h', 'c-neo', 'c-points-h', 'c-points', 'c-check-h', 'c-checklist'] },
     { id: 'c-intro', component: 'Text', text: 'The first real Neo4j repository: Neo4jUserRepository implements the same UserRepository as step 3\'s Postgres adapter, method for method. How do we know it behaves the same? One contract suite, written once, runs against both and must pass on both. It did, and on the way it found a bug in the existing Postgres search. The backend still runs on Postgres: the switch flips as a whole once every area has its repository (D1, step 13).' },
-    { id: 'c-shape', component: 'Mermaid', title: 'One user, in each database (click a box to ask)', source: { path: '/shape' } },
+    { id: 'c-shape-h', component: 'Text', variant: 'h2', text: 'One user, in each database' },
+    { id: 'c-pg-h', component: 'Text', variant: 'h4', text: 'PostgreSQL — one row in users' },
+    { id: 'c-row', component: 'Column', align: 'stretch', children: { path: '/row', componentId: 'c-col' } },
+    { id: 'c-col', component: 'Column', align: 'stretch', children: ['c-col-badge', 'c-col-note'] },
+    { id: 'c-col-badge', component: 'Badge', text: { path: 'text' }, tone: { path: 'tone' } },
+    { id: 'c-col-note', component: 'Text', variant: 'caption', text: { path: 'note' }, visible: { path: 'link' } },
+    { id: 'c-row-note', component: 'Text', variant: 'caption', text: 'Highlighted columns leave the row and become the two links on the right: 3 columns → 2 links.' },
+    { id: 'c-div', component: 'Divider' },
+    { id: 'c-neo-h', component: 'Text', variant: 'h4', text: 'Neo4j — a node and two links (click a box to ask)' },
+    { id: 'c-neo', component: 'Mermaid', source: { path: '/neoShape' } },
     { id: 'c-points-h', component: 'Text', variant: 'h2', text: 'What to know' },
     { id: 'c-points', component: 'Column', align: 'stretch', children: { path: '/points', componentId: 'c-point' } },
     { id: 'c-point', component: 'Column', align: 'stretch', children: ['c-point-d', 'c-point-h', 'c-point-t'] },
@@ -172,7 +181,7 @@ export default {
     { id: 'e-h1', component: 'Text', variant: 'h2', text: 'Quick check (graded instantly)' },
     {
       id: 'e-score', component: 'Badge', tone: 'accent',
-      text: { call: 'formatString', args: { value: 'Score: ${s} / 3', s: { call: 'add', args: { values: [point(1, 'merge'), point(2, 'removes'), point(3, 'both')] } } } },
+      text: { call: 'formatString', args: { value: 'Score: ${s} / 4', s: { call: 'add', args: { values: [point(1, 'merge'), point(2, 'removes'), point(3, 'both'), point(4, 'codec')] } } } },
     },
     ...quiz(1, '1. Step 0 left two "Anna" User nodes in your database. Which clause would have left one?',
       [{ label: 'CREATE', value: 'create' }, { label: 'MERGE', value: 'merge' }, { label: 'SET', value: 'set' }, { label: 'MATCH', value: 'match' }],
@@ -189,6 +198,14 @@ export default {
       'both',
       'Right. The index matches words, so alone it would miss "a sm" across a space and would split "dana+test". It narrows the candidates; CONTAINS makes the answer exactly the substring match Postgres gives.',
       'Not quite. The full-text index works on words: fast, but not the same as a substring match (try "a sm"). So it only picks the candidates, and CONTAINS decides, which gives Postgres\'s result.'),
+    ...quiz(4, '4. The record readers were full of unknown and as casts. What replaced them, and why was unknown there at all?',
+      [{ label: 'The driver returns unknown at the boundary; per-field parsers (recordMapper) type the record instead', value: 'codec' },
+        { label: 'unknown and any are the same thing, so nothing could be done', value: 'any' },
+        { label: 'A generic toPlain<T> would have removed the need for the casts', value: 'generic' },
+        { label: 'Cypher has no types, so the casts were unavoidable', value: 'notypes' }],
+      'codec',
+      'Right. record.get() returns unknown on purpose — a property can be a string, an Integer, a DateTime. recordMapper parses each property with a typed parser, the row type is derived from the parsers, and a Same<Row, …> guard fails the build when they drift.',
+      'Not quite. unknown is the checked cousin of any (the compiler forces narrowing), and a bare generic toPlain<T> without runtime checks is just a cast with extra steps. The fix is per-field parsers: recordMapper derives the row type from them, no casts left.'),
     { id: 'e-div', component: 'Divider' },
     { id: 'e-h2', component: 'Text', variant: 'h2', text: 'Write it in Cypher (I run it)' },
     { id: 'e-task', component: 'Text', variant: 'h4', text: 'Write unblock(userId) in Cypher: remove the user\'s BLOCKED_BY relationship and their blockReason, and return the user\'s displayName. It must also work for a user who is not blocked.' },
@@ -207,7 +224,7 @@ export default {
 
     // ── Changes ──
     { id: 'tab-changes', component: 'Column', align: 'stretch', children: ['ch-intro', 'ch-apply-row', 'ch-apply-note', 'ch-result', 'ch-diff'] },
-    { id: 'ch-intro', component: 'Text', text: 'neo4jUserRepository.ts, the contract and the test file that runs it twice, the Postgres search fix, and the STORAGE message. Apply it, and I run tsc and all the tests, with the contract on both databases.' },
+    { id: 'ch-intro', component: 'Text', text: 'One patch, everything of step 7: Neo4jUserRepository, the contract and the test file that runs it twice, the Postgres search fix, and the STORAGE message — plus the codec refactor from your n-map question: mappers.ts gained per-field parsers and recordMapper (the row type is derived from them), and the record readers lost their as casts, guarded by Same<Row, …>. Apply it, and I run tsc and all the tests, with the contract on both databases.' },
     { id: 'ch-apply-row', component: 'Row', justify: 'start', children: ['ch-apply'] },
     { id: 'ch-apply', component: 'Button', variant: 'primary', child: 'ch-apply-l', action: { event: { name: 'applyChanges', context: { step: 7 } } } },
     { id: 'ch-apply-l', component: 'Text', text: 'Apply to working directory' },
@@ -219,7 +236,7 @@ export default {
     { id: 'ch-result-b', component: 'Badge', tone: { path: '/changesResult/tone' }, text: { path: '/changesResult/verdict' } },
     { id: 'ch-result-t', component: 'Text', text: { path: '/changesResult/text' } },
     {
-      id: 'ch-diff', component: 'DiffView', title: 'Step 7: UserRepository on Neo4j, and one contract for both',
+      id: 'ch-diff', component: 'DiffView', title: 'Step 7: UserRepository on Neo4j, one contract for both, and the codec refactor',
       diff: { path: '/diff' }, notes: { path: '/notes' }, noteEvent: 'reviewNote',
       noteActions: [
         { label: 'Makes sense', value: 'ok', done: '✓ Makes sense' },
@@ -253,8 +270,20 @@ export default {
   ],
 
   dataModel: {
-    checks: { tests: '100 tests pass with Neo4j (82 + 18 skipped without)' },
-    shape: 'flowchart TB\n  subgraph PG["PostgreSQL: one row in users"]\n    direction LR\n    P(["users · id=7 · display_name=Anna · blocked_by_id=2 · player_level=advanced · player_level_set_by_id=3 · player_level_set_at=…"])\n  end\n  subgraph NEO["Neo4j: a node and two links"]\n    direction LR\n    A2(["User 2 · Global Admin"]) ~~~ U(["User 7 · Anna · playerLevel: advanced"])\n    U -->|BLOCKED_BY| A2\n    U -->|"LEVEL_SET_BY {at}"| T(["User 3 · TC member"])\n  end\n  PG ~~~ NEO',
+    checks: { tests: '101 tests pass with Neo4j (83 + 18 skipped without)' },
+    // PG row as its columns (small boxes), not one giant stadium; the three that leave the row become links,
+    // so they are highlighted. Neo4j: one node, two links. Stacked subgraphs, wide and short.
+    // A graph is the wrong tool for listing a row's columns, so the PG row is a column list (one badge per column);
+    // the Neo4j side is a real graph, so it stays a Mermaid. The three link-source columns are highlighted.
+    row: [
+      { text: 'id = 7', tone: 'neutral' },
+      { text: 'display_name = Anna', tone: 'neutral' },
+      { text: 'player_level = advanced', tone: 'neutral' },
+      { text: 'blocked_by_id = 2', tone: 'warning', link: true, note: 'leaves the row → becomes the BLOCKED_BY link' },
+      { text: 'player_level_set_by_id = 3', tone: 'warning', link: true, note: 'leaves the row → becomes part of LEVEL_SET_BY' },
+      { text: 'player_level_set_at = …', tone: 'warning', link: true, note: 'moves onto the LEVEL_SET_BY link, as its at property' },
+    ],
+    neoShape: 'flowchart LR\n  U(["User 7 · Anna · playerLevel: advanced"])\n  U -->|BLOCKED_BY| A2(["User 2 · Global Admin"])\n  U -->|"LEVEL_SET_BY {at}"| T(["User 3 · TC member"])',
     points: [
       { title: 'Same interface, two implementations', text: 'Neo4jUserRepository has exactly the methods of UserRepository from step 3. The routes cannot tell the two apart, which is the point of the seam.' },
       { title: 'A contract, not two test files', text: 'userRepository.contract.ts holds one suite; userRepository.test.ts runs it once with each implementation, through a small harness (reachable? set up how? clean up how?). 9 tests, passing on both.' },
@@ -262,6 +291,7 @@ export default {
       { title: 'No defaults, no nulls', text: 'Neo4j has no column defaults, so isAdmin, isTc and createdAt are written on CREATE. It stores no nulls either: SET x = null removes x, and the repository turns absent properties into null.' },
       { title: 'Search: index, then exact', text: 'The full-text index from step 5 finds candidates by words; CONTAINS then gives exactly Postgres\'s substring match. Splitting the text the way the index does means no escaping is needed.' },
       { title: 'Comparing found a bug', text: 'Postgres\'s ILIKE treats % and _ as wildcards, and the existing search did not escape them: searching "%" returned every user. Neo4j matched literally. Postgres now escapes them, and the contract checks both.' },
+      { title: 'Typed at the boundary', text: 'The driver returns unknown on every read, because a property can be anything. recordMapper parses each property with a typed parser (numberField, stringOrNullField, …), so the readers carry no as casts, and a Same<Row, …> guard fails the build when the row and the parsers drift apart. See the Codec refactor tab.' },
     ],
     q: '',
     running: false,
@@ -269,14 +299,18 @@ export default {
     methods,
     checklist: [
       { id: 'c0', text: 'Agent: write the Neo4j repository and the contract, pass it on both databases, and turn it into this patch (done)', met: true },
-      { id: 'c1', text: 'You: search both databases for a few texts, including one with % or _', met: false },
-      { id: 'c2', text: 'You: score 3 / 3 and write unblock in Cypher', met: false },
-      { id: 'c3', text: 'You: review the notes and apply the change; I run the contract on both databases', met: false },
+      { id: 'c1', text: 'You: search both databases for a few texts, including one with % or _', met: true },
+      { id: 'c2', text: 'You: score 4 / 4 and write unblock in Cypher', met: false },
+      { id: 'c3', text: 'You: review the notes and apply the change; I run the contract on both databases', met: true },
     ],
-    quiz1: [], quiz2: [], quiz3: [],
+    quiz1: [], quiz2: [], quiz3: [], quiz4: [],
     exercise: { answer: '' },
     exerciseResult: {},
-    changesResult: {},
+    changesResult: {
+      verdict: 'Already applied',
+      tone: 'success',
+      text: 'This button is spent: the patch is already in the working tree on learn/neo4j-migration, and it will keep answering "already applied" until the tree changes. What is left is the commit — tell me "two commits" or "one commit" and I make them; the review notes and tests are all in.',
+    },
     diff: patch,
     notes,
   },

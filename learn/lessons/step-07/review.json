@@ -1,0 +1,39 @@
+{
+  "n-level": {
+    "state": "ok"
+  },
+  "n-block": {
+    "state": "ask",
+    "answer": "Please explain this syntax - how exactly the new BLOCKED_BY gets created?",
+    "replies": [
+      {
+        "author": "You",
+        "text": "Please explain this syntax - how exactly the new BLOCKED_BY gets created?"
+      },
+      {
+        "author": "Agent",
+        "text": "MERGE is match-or-create over the whole pattern. Cypher tries to match `(u)-[:BLOCKED_BY]->(by)` against the graph; if the pattern already exists it does nothing, and if any part is missing it creates exactly the missing part.\n\nHere both endpoints are already bound: `u` and `by` come from the MATCH line above (`MATCH (u:User {id: $id}), (by:User {id: $byId})`). Because they are bound to single nodes (the step 5 uniqueness constraint on id guarantees that), the only part of the pattern that can be missing is the relationship itself. So MERGE either finds an existing BLOCKED_BY between these two exact nodes and leaves it, or it creates one — with no properties, since the pattern names none.\n\nThe two lines before it are what make it a replace, not an add. MERGE only considers this exact pattern; it would never match or touch a BLOCKED_BY pointing at some other admin. So if Anna was blocked by Erik last month and is blocked now by you, MERGE would not see Erik's link — it would create a second one, and Anna would have two blockers. `OPTIONAL MATCH (u)-[old:BLOCKED_BY]->()` binds whatever the current blocker is (old = null when nobody blocked her, and deleting null does nothing), and `DELETE old` removes it. After that line the user has no BLOCKED_BY at all, so the MERGE below always creates exactly one, to the right node.\n\nThe inverse operation — unblocking, which deletes the link instead of creating one — is the Exercise tab's task below; I'll run it when you write it."
+      }
+    ]
+  },
+  "n-insert": {
+    "state": "ok"
+  },
+  "n-map": {
+    "state": "ask",
+    "answer": "I don’t like the extensive use of the TypeScript `unknown` type here, is there a way to strongly type this part of code?",
+    "replies": [
+      {
+        "author": "You",
+        "text": "I don’t like the extensive use of the TypeScript `unknown` type here, is there a way to strongly type this part of code?"
+      },
+      {
+        "author": "Agent",
+        "text": "The `unknown` comes from two places, and only one of them is fixable.\n\n1. The driver: `record.get('user')` returns `unknown` in neo4j-driver 5.x — every value read from Neo4j is untyped by design, because a property can be a string, an Integer, a DateTime, a node… That part we cannot change; it is the boundary.\n\n2. Our own `toPlain(value: unknown): unknown` in mappers.ts — it deliberately accepts and returns anything, because every repository feeds it whole records.\n\n`unknown` is the safe version of `any`: the compiler refuses to let you use it until you narrow it, so the `as` casts in `toUser` are us crossing the boundary on purpose. The alternative would be `any`, which is strictly worse — it silences the checks instead of scheduling them.\n\nThere is a way to remove the casts and keep the safety: a small per-field codec. Instead of `id: m.id as number`, declare each field's parser once:\n\nconst userFields = { id: fromNumber, displayName: fromString, createdAt: fromDateOrNull, … }\n\nthen derive the record type from the parsers (a mapped type over `keyof typeof userFields`), and `toUser` becomes a loop that runs the parsers. No `as` anywhere, and adding a property to `User` without a parser is a compile error. Pair it with the step 3 trick — `const ok: Same<User, ReturnType<typeof toUser>> = true` — and drift between the mapper and the interface fails at compile time too.\n\nA generic `toPlain<T>` alone would not help: without a runtime check inside, the type parameter is just a cast with extra steps. A real validator library (zod) would do the same job with more machinery than this backend needs.\n\nSay the word and I will refactor `mappers.ts` and `toUser` to the codec style as a follow-up commit — it touches every repository, so it may be worth doing once, after step 13, rather than now."
+      }
+    ]
+  },
+  "n-like": {
+    "state": "ok"
+  }
+}

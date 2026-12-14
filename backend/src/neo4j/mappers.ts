@@ -67,3 +67,58 @@ export function toPlain(value: unknown): unknown {
   }
   return value;
 }
+
+/**
+ * Codecs: one typed parser per property, so repositories describe a record without `as` casts of their own.
+ * recordMapper builds a reader from these; its return type is derived from the parsers, so a repository can
+ * put `const ok: Same<Row, ReturnType<typeof reader>> = true` next to it and a missing or mistyped property
+ * fails the build (the same guard pgUserRepository.ts has against the Drizzle row type).
+ */
+export type FieldParser<T> = (value: unknown) => T;
+
+const isNullish = (value: unknown): value is null | undefined => value === null || value === undefined;
+
+/** A required INTEGER property as a JS number. Throws when it is missing, null or not a number. */
+export const numberField: FieldParser<number> = (value) => {
+  if (isNullish(value) || typeof value !== 'number') throw new TypeError('field is missing, null or not a number');
+  return value;
+};
+
+/** An optional INTEGER property as a JS number, or null. */
+export const numberOrNullField: FieldParser<number | null> = (value) => (isNullish(value) ? null : numberField(value));
+
+/** A required STRING property. Throws when it is missing, null or not a string. */
+export const stringField: FieldParser<string> = (value) => {
+  if (isNullish(value) || typeof value !== 'string') throw new TypeError('field is missing, null or not a string');
+  return value;
+};
+
+/** An optional STRING property, or null. */
+export const stringOrNullField: FieldParser<string | null> = (value) => (isNullish(value) ? null : stringField(value));
+
+/** A required DATETIME property as a Date. Throws when it is missing or not a Date. */
+export const dateField: FieldParser<Date> = (value) => {
+  if (!(value instanceof Date)) throw new TypeError('field is missing or not a Date');
+  return value;
+};
+
+/** An optional DATETIME property as a Date, or null. */
+export const dateOrNullField: FieldParser<Date | null> = (value) => (isNullish(value) ? null : dateField(value));
+
+/** A BOOLEAN property: absent or null takes the fallback (Neo4j has no column defaults). */
+export const booleanField = (fallback: boolean): FieldParser<boolean> => (value) => (isNullish(value) ? fallback : Boolean(value));
+
+/**
+ * Reads a map from Neo4j as a typed record: toPlain once, then each parser on its property. The casts live
+ * here and only here — the one place that crosses from the driver's unknowns into typed code. Properties
+ * the parsers do not mention are dropped, as before.
+ */
+export function recordMapper<F extends Record<string, (value: unknown) => unknown>>(fields: F) {
+  type Row = { [K in keyof F]: ReturnType<F[K]> };
+  return (value: unknown): Row => {
+    const plain = toPlain(value);
+    if (typeof plain !== 'object' || plain === null) throw new TypeError('expected a map read from Neo4j');
+    const src = plain as Record<string, unknown>;
+    return Object.fromEntries(Object.entries(fields).map(([k, parse]) => [k, parse(src[k])])) as Row;
+  };
+}

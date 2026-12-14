@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import neo4j, { DateTime } from 'neo4j-driver';
-import { fromDate, int, toDate, toNumber, toPlain } from './mappers';
+import { booleanField, dateOrNullField, fromDate, int, numberField, numberOrNullField, recordMapper, stringField, toDate, toNumber, toPlain } from './mappers';
 
 // Pure tests: no database. Round trips through a real Neo4j are in the course lesson (learn/lessons/step-04).
 describe('neo4j mappers', () => {
@@ -42,5 +42,14 @@ describe('neo4j mappers', () => {
     const at = new DateTime(2026, 11, 20, 19, 30, 0, 0, 0);
     const plain = toPlain({ id: neo4j.int(7), names: ['Anna', 'Bram'], at, nested: { count: neo4j.int(3), none: null } });
     assert.deepEqual(plain, { id: 7, names: ['Anna', 'Bram'], at: new Date('2026-11-20T19:30:00Z'), nested: { count: 3, none: null } });
+  });
+
+  it('recordMapper() reads a typed record: parsers run per field, extras are dropped, missing required fields throw', () => {
+    const readUser = recordMapper({ id: numberField, name: stringField, blockedById: numberOrNullField, isAdmin: booleanField(false), at: dateOrNullField });
+    const at = new DateTime(2026, 11, 20, 19, 30, 0, 0, 0);
+    const row = readUser({ id: neo4j.int(7), name: 'Anna', blockedById: null, isAdmin: null, at, extra: 'ignored' });
+    assert.deepEqual(row, { id: 7, name: 'Anna', blockedById: null, isAdmin: false, at: new Date('2026-11-20T19:30:00Z') });
+    assert.throws(() => readUser({ name: 'Anna' }), TypeError, 'a missing required field is an error, not null');
+    assert.throws(() => readUser(null), TypeError, 'not a map at all');
   });
 });

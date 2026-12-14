@@ -71,7 +71,10 @@ export const pgUserRepository: UserRepository = {
   },
 
   async search(query) {
-    const searchTerm = `%${query.toLowerCase()}%`;
+    // % and _ are LIKE wildcards and \ is LIKE's escape character: escape them, so the text is matched literally.
+    // (Before step 7 they were not escaped, and searching for "%" or "_" returned every user.)
+    const literal = query.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`);
+    const searchTerm = `%${literal}%`;
     return db
       .select({
         id: users.id,
