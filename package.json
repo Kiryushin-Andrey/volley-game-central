@@ -20,7 +20,7 @@
     "e2e:publish-report": "bash scripts/publish-e2e-report-to-gh-pages.sh"
   },
   "devDependencies": {
-    "@playwright/test": "^1.60.0",
+    "@playwright/test": "^1.66.1",
     "@types/pg": "^8.20.0",
     "concurrently": "^8.2.2",
     "pg": "^8.20.0"
