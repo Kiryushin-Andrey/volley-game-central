@@ -43,15 +43,6 @@ describe('positionsGameRegistrationEligibility', () => {
     assert.equal(result.canSelfRegister, true);
   });
 
-  it('does not apply restrictions to priority_players games', () => {
-    const result = eligibility({
-      gameFormat: 'priority_players',
-      playerLevel: 'beginner',
-      now: new Date('2026-06-05T12:00:00Z'),
-    });
-    assert.equal(result.canSelfRegister, true);
-  });
-
   it('blocks beginner on positions games when restrictions on', () => {
     const result = eligibility({
       playerLevel: 'beginner',

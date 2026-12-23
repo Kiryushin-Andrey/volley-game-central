@@ -43,7 +43,7 @@ export interface CollectorUser {
   avatarUrl?: string | null;
 }
 
-export type GameFormat = 'recreational' | 'positions' | 'priority_players';
+export type GameFormat = 'recreational' | 'positions';
 
 export type GameCategory = 'thursday-5-1' | 'sunday' | 'other';
 
@@ -103,12 +103,11 @@ export interface Game extends GameSummary {
   registrationOpensAt: string;
   canSelfRegister: boolean;
   canRegisterGuest: boolean;
-  isPriorityPlayer: boolean;
   /** Open spot offers visible to eligible users (any phase). */
   activeSpotOffers?: SpotOfferSummary[];
   /** Caller's open offers (self and/or guests). */
   myOffers?: SpotOfferSummary[];
-  /** Positions level restrictions only; not join timing or priority windows. */
+  /** Positions level restrictions only; not join timing. */
   canAcceptSpotOffer?: boolean;
 }
 

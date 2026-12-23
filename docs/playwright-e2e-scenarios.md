@@ -97,7 +97,7 @@ Global administrators manage internal skill tiers via the **Players** hub (`/pla
 
 Spec: `e2e/positions-level-restrictions.spec.ts`
 
-Requires `POSITIONS_GAME_LEVEL_RESTRICTIONS_ENABLED=true` (default in `scripts/playwright-dev-server.sh`). Only **positions** format games enforce level rules; recreational and priority players games are unchanged.
+Requires `POSITIONS_GAME_LEVEL_RESTRICTIONS_ENABLED=true` (default in `scripts/playwright-dev-server.sh`). Only **positions** format games enforce level rules; recreational games are unchanged.
 
 When registration is blocked by timing, game details show `You can register for this game starting from {date} ({N} days before the game).` The date and `{N}` come from the backend's per-user `registrationOpensAt`, which reflects the viewer's player level on positions games (e.g. intermediate → 3 days before start, not the default 10-day window).
 

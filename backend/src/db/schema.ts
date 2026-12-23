@@ -122,16 +122,6 @@ export const gameAdministrators = pgTable('game_administrators', {
   uniqueDayPosition: unique().on(table.dayOfWeek, table.withPositions),
 }));
 
-// Priority players assigned per day of week and 5-1 mark
-export const priorityPlayers = pgTable('priority_players', {
-  id: serial('id').primaryKey(),
-  gameAdministratorId: integer('game_administrator_id').notNull().references(() => gameAdministrators.id, { onDelete: 'cascade' }),
-  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  createdAt: timestamp('created_at').defaultNow(),
-}, (table) => ({
-  uniqueAdministratorUser: unique().on(table.gameAdministratorId, table.userId),
-}));
-
 /**
  * Post-deadline roster spot transfer offers.
  * Row existence = offer still relevant. Open = fulfilled_by_user_id IS NULL.

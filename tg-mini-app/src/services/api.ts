@@ -403,33 +403,6 @@ export const gameAdministratorsApi = {
   },
 };
 
-// Priority players API endpoints
-export const priorityPlayersApi = {
-  /**
-   * Get all priority players (optionally filtered by gameAdministratorId)
-   */
-  getAll: async (gameAdministratorId?: number): Promise<PriorityPlayer[]> => {
-    const params = gameAdministratorId ? { gameAdministratorId } : {};
-    const response = await api.get('/priority-players', { params });
-    return response.data;
-  },
-
-  /**
-   * Create a new priority player assignment
-   */
-  create: async (data: { gameAdministratorId: number; userId: number }): Promise<PriorityPlayer> => {
-    const response = await api.post('/priority-players', data);
-    return response.data;
-  },
-
-  /**
-   * Delete a priority player assignment
-   */
-  delete: async (id: number): Promise<void> => {
-    await api.delete(`/priority-players/${id}`);
-  },
-};
-
 // Bunq-related API endpoints
 export const bunqApi = {
   /**
@@ -599,10 +572,3 @@ export interface GameAdministrator {
   user: UserPublicInfo;
 }
 
-export interface PriorityPlayer {
-  id: number;
-  gameAdministratorId: number;
-  userId: number;
-  createdAt: string; // ISO string from backend
-  user: UserPublicInfo;
-}

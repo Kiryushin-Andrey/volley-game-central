@@ -67,7 +67,7 @@ export function computeSelfRegistrationEligibility(params: {
 }
 
 /**
- * Positions level restrictions only (no priority windows or registration timing).
+ * Positions level restrictions only (no registration timing).
  * Waitlist/roster self-registration grandfathering still applies.
  */
 export function spotOfferAcceptAllowedByLevel(params: {

@@ -98,7 +98,6 @@ describe('registration service', { concurrency: false }, () => {
     const joined = await placeRegistration({
       game,
       userId: players[3].id,
-      isPriorityPlayer: false,
       now: new Date('2026-06-18T12:00:00Z'),
     });
     assert.equal(joined.ok, true);
@@ -241,7 +240,6 @@ describe('registration service', { concurrency: false }, () => {
     const decision = await placeRegistration({
       game,
       userId: player.id,
-      isPriorityPlayer: false,
       now: new Date('2026-06-05T12:00:00Z'),
     });
     assert.equal(decision.ok, false);
@@ -261,7 +259,6 @@ describe('registration service', { concurrency: false }, () => {
     const self = await placeRegistration({
       game,
       userId: player.id,
-      isPriorityPlayer: false,
       now,
     });
     assert.equal(self.ok, true);
@@ -270,7 +267,6 @@ describe('registration service', { concurrency: false }, () => {
       game,
       userId: player.id,
       guestName: 'Pat',
-      isPriorityPlayer: false,
       now,
     });
     assert.equal(guest.ok, false);
@@ -291,7 +287,6 @@ describe('registration service', { concurrency: false }, () => {
     const decision = await placeRegistration({
       game,
       userId: player.id,
-      isPriorityPlayer: false,
       now: new Date('2026-06-18T12:00:00Z'),
     });
     assert.equal(decision.ok, true);
@@ -321,7 +316,6 @@ describe('registration service', { concurrency: false }, () => {
     const blocked = await placeRegistration({
       game,
       userId: outsider.id,
-      isPriorityPlayer: false,
       now: new Date('2026-06-18T12:00:00Z'),
     });
     assert.equal(blocked.ok, false);

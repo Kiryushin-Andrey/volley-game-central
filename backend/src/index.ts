@@ -9,7 +9,6 @@ import gamesAdminRoutes from './routes/gamesAdmin';
 import usersAdminRoutes from './routes/usersAdmin';
 import gameAdministratorsRoutes from './routes/gameAdministrators';
 import gameAdministratorsMeRoutes from './routes/gameAdministratorsMe';
-import priorityPlayersRoutes from './routes/priorityPlayers';
 import playerLevelsRoutes from './routes/playerLevels';
 import authRoutes from './routes/auth';
 import webhookRoutes from './routes/webhooks';
@@ -66,7 +65,6 @@ app.use('/users/admin', authMiddleware, adminOrAssignedAdminMiddleware, usersAdm
 app.use('/users/admin/id/:collectorUserId/bunq', authMiddleware, adminAuthMiddleware, bunqRoutes);
 app.use('/game-administrators/me', authMiddleware, gameAdministratorsMeRoutes);
 app.use('/game-administrators', authMiddleware, adminAuthMiddleware, gameAdministratorsRoutes);
-app.use('/priority-players', authMiddleware, priorityPlayersRoutes);
 app.use('/player-levels', authMiddleware, adminOrTcAuthMiddleware, playerLevelsRoutes);
 
 // Start the server

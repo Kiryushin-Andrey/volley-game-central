@@ -230,18 +230,6 @@ Reload the Mini App in Telegram.
 3) If the new game doesn’t appear
 - By default, the list shows only games within `REGISTRATION_OPEN_DAYS` (currently 10 days). Use the admin toggle “Show all scheduled games” to see games further in the future.
 
-Optional: direct SQL insert for testing
-```sql
-INSERT INTO games (
-  date_time, max_players, unregister_deadline_hours, payment_amount,
-  with_positions, location_name, location_link, created_by_id
-) VALUES (
-  '2025-08-10 17:00:00+00', 14, 5, 500, false,
-  'Victoria Park, Amsterdam', 'https://maps.example/link',
-  (SELECT id FROM users WHERE telegram_id = '<your_numeric_telegram_id>')
-);
-```
-
 ## Contributing
 
 1. Fork the repository

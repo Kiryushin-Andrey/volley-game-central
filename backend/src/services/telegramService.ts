@@ -46,7 +46,7 @@ export type TelegramGroupSendResult = { messageId: number };
 /**
  * Resolve format-aware late-signout / spot-offer public topic id.
  * Positions → TELEGRAM_LATE_SIGNOUT_TOPIC_ID_POSITIONS;
- * recreational / priority_players → TELEGRAM_LATE_SIGNOUT_TOPIC_ID_NON_POSITIONS.
+ * recreational → TELEGRAM_LATE_SIGNOUT_TOPIC_ID_NON_POSITIONS.
  * Returns undefined when unset (caller should skip send).
  */
 export function resolveLateSignoutTopicId(
@@ -362,7 +362,7 @@ export async function checkAndAnnounceGameRegistrations(): Promise<void> {
     registrationWindowStart.setHours(registrationWindowStart.getHours() + 23);
     
     // Find games whose registration opened in the last hour
-    // Announce recreational games only (skip positions, priority windows, readonly)
+    // Announce recreational games only (skip positions, readonly)
     const upcomingGames = await db.select()
       .from(games)
       .where(

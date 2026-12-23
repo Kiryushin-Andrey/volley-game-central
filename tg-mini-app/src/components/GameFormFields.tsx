@@ -169,7 +169,7 @@ export const GameFormFields: React.FC<GameFormFieldsProps> = ({
           ))}
         </select>
         <div className="field-description">
-          Recreational: open registration for everyone. With positions: 5-1 assigned positions. With priority players: early registration windows without positions.
+          Recreational: open registration for everyone. With positions: 5-1 assigned positions.
         </div>
       </div>
 
