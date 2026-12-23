@@ -15,7 +15,9 @@ permissions:
 
 jobs:
   e2e:
-    runs-on: ubuntu-latest
+    # Pinned (not ubuntu-latest) so a future ubuntu-latest promotion to a
+    # newer image does not break Playwright until it is verified there.
+    runs-on: ubuntu-26.04
     timeout-minutes: 90
     env:
       CI: true
