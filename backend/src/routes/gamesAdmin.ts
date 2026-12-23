@@ -13,10 +13,8 @@ import { formatGameDate } from '../utils/dateUtils';
 import { isUserAssignedToGameById, isUserAssignedToGame } from '../middleware/adminOrAssignedAdmin';
 import { getUserSelectFields } from '../utils/dbQueryUtils';
 import {
-  adminAssignmentWithPositionsForGameFormat,
   isPositionsGame,
   parseGameFormat,
-  usesPriorityPlayerWindows,
   type GameFormat,
 } from '../domain/gameFormat';
 import {
@@ -79,7 +77,13 @@ router.post('/', async (req, res) => {
       return res.status(400).json({ error: 'dateTime and maxPlayers are required' });
     }
 
-    const gameFormat = parseGameFormat(gameFormatInput) ?? 'recreational';
+    const gameFormat =
+      gameFormatInput === undefined || gameFormatInput === null
+        ? 'recreational'
+        : parseGameFormat(gameFormatInput);
+    if (!gameFormat) {
+      return res.status(400).json({ error: 'gameFormat must be recreational or positions' });
+    }
     const unregisterDeadlineHours =
       unregisterDeadlineHoursInput !== undefined && unregisterDeadlineHoursInput !== null
         ? Number(unregisterDeadlineHoursInput)
@@ -129,9 +133,8 @@ router.post('/', async (req, res) => {
       const isPositions = isPositionsGame(created.gameFormat as GameFormat);
       const isFutureGame = gameDate > now;
       const isReadonly = !!created.readonly;
-      const hasPriorityWindows = usesPriorityPlayerWindows(created.gameFormat as GameFormat);
 
-      if (isRegistrationOpen && !isPositions && isFutureGame && !isReadonly && !hasPriorityWindows) {
+      if (isRegistrationOpen && !isPositions && isFutureGame && !isReadonly) {
         const formattedDate = formatGameDate(gameDate);
 
         const locationText = formatLocationSection((created as any).locationName, (created as any).locationLink);
@@ -174,7 +177,7 @@ router.put('/:gameId', async (req, res) => {
 
     const gameFormat = parseGameFormat(gameFormatInput);
     if (!gameFormat) {
-      return res.status(400).json({ error: 'gameFormat must be recreational, positions, or priority_players' });
+      return res.status(400).json({ error: 'gameFormat must be recreational or positions' });
     }
 
     if (!req.user) {

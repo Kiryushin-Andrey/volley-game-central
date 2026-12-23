@@ -22,7 +22,7 @@ type UiGameInput = {
   unregisterDeadlineHours?: number;
   paymentAmount?: string;
   pricingMode?: 'per_participant' | 'total_cost';
-  gameFormat?: 'recreational' | 'positions' | 'priority_players';
+  gameFormat?: 'recreational' | 'positions';
   /** @deprecated use gameFormat: 'positions' */
   withPositions?: boolean;
   readonly?: boolean;
@@ -358,7 +358,6 @@ export async function cleanupE2eData() {
      )`,
   );
   await pool.query(`delete from game_registrations where game_id in (select id from games where title like 'E2E %')`);
-  await pool.query(`delete from priority_players where user_id in (select id from users where display_name like 'E2E %')`);
   await pool.query(`delete from game_administrators where user_id in (select id from users where display_name like 'E2E %')`);
   await pool.query(`delete from bunq_credentials where user_id in (select id from users where display_name like 'E2E %')`);
   await pool.query(`delete from games where title like 'E2E %'`);

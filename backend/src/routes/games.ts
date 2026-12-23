@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { db } from '../db';
-import { games, gameRegistrations, users, gameAdministrators, priorityPlayers } from '../db/schema';
+import { games, gameRegistrations, users, gameAdministrators } from '../db/schema';
 import { gte, desc, inArray, eq, and, sql, lt, lte, asc, isNull, or } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import { notifyUser } from '../services/notificationService';
@@ -10,10 +10,8 @@ import { formatGameDate } from '../utils/dateUtils';
 import { isUserAssignedToGameById } from '../middleware/adminOrAssignedAdmin';
 import { getUserSelectFields } from '../utils/dbQueryUtils';
 import {
-  adminAssignmentWithPositionsForGameFormat,
   asGameFormat,
-  usesPriorityPlayerWindows,
-  type GameFormat,
+  isPositionsGame,
 } from '../domain/gameFormat';
 import {
   GAME_CATEGORIES,
@@ -47,70 +45,6 @@ import {
   getSpotOfferDetailFields,
 } from '../services/spotOfferService';
 const router = Router();
-
-// Helper function to check if a user is a priority player for a game
-async function isUserPriorityPlayerForGame(
-  userId: number,
-  game: { dateTime: Date | string; gameFormat: GameFormat | string }
-): Promise<boolean> {
-  const format = asGameFormat(String(game.gameFormat));
-  if (!usesPriorityPlayerWindows(format)) {
-    return false;
-  }
-
-  // Get game's day of week (Monday=0, Tuesday=1, ..., Sunday=6)
-  const gameDate = new Date(game.dateTime);
-  let dayOfWeek = gameDate.getDay();
-  // Convert JavaScript day (0=Sunday, 1=Monday, ..., 6=Saturday) to Monday=0 format
-  dayOfWeek = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
-
-  // Check if user is a priority player for the matching game administrator assignment
-  // Join gameAdministrators with priorityPlayers in a single query
-  const priorityPlayerCheck = await db
-    .select()
-    .from(priorityPlayers)
-    .innerJoin(
-      gameAdministrators,
-      eq(priorityPlayers.gameAdministratorId, gameAdministrators.id)
-    )
-    .where(
-      and(
-        eq(gameAdministrators.dayOfWeek, dayOfWeek),
-        eq(
-          gameAdministrators.withPositions,
-          adminAssignmentWithPositionsForGameFormat(format),
-        ),
-        eq(priorityPlayers.userId, userId)
-      )
-    )
-    .limit(1);
-
-  return priorityPlayerCheck.length > 0;
-}
-
-async function getRegistrationOpenDays(
-  userId: number,
-  game: { dateTime: Date | string; gameFormat: GameFormat | string },
-  isGuest: boolean
-): Promise<number> {
-  if (isGuest) {
-    return registrationOpenDaysFor({
-      isGuest: true,
-      gameFormat: game.gameFormat,
-      isPriorityPlayer: false,
-    });
-  }
-
-  const isPriorityPlayer = usesPriorityPlayerWindows(asGameFormat(String(game.gameFormat)))
-    ? await isUserPriorityPlayerForGame(userId, game)
-    : false;
-
-  return registrationOpenDaysFor({
-    isGuest: false,
-    gameFormat: game.gameFormat,
-    isPriorityPlayer,
-  });
-}
 
 // Register user for a game
 router.post('/:gameId/register', async (req, res) => {
@@ -148,13 +82,11 @@ router.post('/:gameId/register', async (req, res) => {
       return res.status(404).json({ error: 'Game not found' });
     }
 
-    const isPriorityPlayer = await isUserPriorityPlayerForGame(userId, game[0]);
     const result = await placeRegistration({
       game: game[0],
       userId,
       guestName: guestName || null,
       bringingTheBall: bringingTheBall || false,
-      isPriorityPlayer,
     });
 
     if (!result.ok) {
@@ -441,9 +373,7 @@ router.get('/:gameId', async (req, res) => {
 
     let isAssignedAdmin = await isUserAssignedToGameById(req.user.id, parseInt(gameId));
 
-    // Check if user is a priority player for this game (for frontend display)
-    const isPriorityPlayer = await isUserPriorityPlayerForGame(req.user.id, game[0]);
-    const registrationOpenDays = await getRegistrationOpenDays(req.user.id, game[0], false);
+    const registrationOpenDays = registrationOpenDaysFor({ isGuest: false });
     const baseRegistrationOpensAt = registrationOpensAt(game[0].dateTime, registrationOpenDays);
     const now = new Date();
     const playerLevel = await getPlayerLevelForUser(req.user.id);
@@ -490,7 +420,6 @@ router.get('/:gameId', async (req, res) => {
       guestRegistrationOpensAt: guestOpensAt.toISOString(),
       guestRegistrationOpenDays: GUEST_REGISTRATION_OPEN_DAYS,
       canRegisterGuest,
-      isPriorityPlayer,
       activeSpotOffers: spotOfferFields.activeSpotOffers,
       myOffers: spotOfferFields.myOffers,
       canAcceptSpotOffer,
@@ -558,7 +487,7 @@ router.get('/', async (req, res) => {
               (assignment) =>
                 assignment.dayOfWeek === dayOfWeek &&
                 assignment.withPositions ===
-                  adminAssignmentWithPositionsForGameFormat(asGameFormat(game.gameFormat))
+                  isPositionsGame(asGameFormat(game.gameFormat))
             );
           });
         } else {

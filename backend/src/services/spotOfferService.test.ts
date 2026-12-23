@@ -499,7 +499,6 @@ describe('spot offer service', { concurrency: false }, () => {
   it('resolves late-signout topics by format', () => {
     assert.equal(resolveLateSignoutTopicId('positions'), 111);
     assert.equal(resolveLateSignoutTopicId('recreational'), 222);
-    assert.equal(resolveLateSignoutTopicId('priority_players'), 222);
   });
 });
 

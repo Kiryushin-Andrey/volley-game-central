@@ -1,31 +1,9 @@
-export type GameFormat = 'recreational' | 'positions' | 'priority_players';
+export type GameFormat = 'recreational' | 'positions';
 
-export const GAME_FORMATS: GameFormat[] = ['recreational', 'positions', 'priority_players'];
-
-export function gameFormatFromLegacy(
-  withPositions: boolean,
-  withPriorityPlayers: boolean,
-): GameFormat {
-  if (withPositions && !withPriorityPlayers) {
-    return 'positions';
-  }
-  if (!withPositions && withPriorityPlayers) {
-    return 'priority_players';
-  }
-  return 'recreational';
-}
+export const GAME_FORMATS: GameFormat[] = ['recreational', 'positions'];
 
 export function isPositionsGame(format: GameFormat): boolean {
   return format === 'positions';
-}
-
-export function usesPriorityPlayerWindows(format: GameFormat): boolean {
-  return format === 'priority_players';
-}
-
-/** Maps game format to game_administrators.with_positions for day/slot assignment lookup. */
-export function adminAssignmentWithPositionsForGameFormat(format: GameFormat): boolean {
-  return isPositionsGame(format);
 }
 
 export function parseGameFormat(value: unknown): GameFormat | null {

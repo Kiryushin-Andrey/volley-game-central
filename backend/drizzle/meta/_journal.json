@@ -253,6 +253,13 @@
       "when": 1763346570440,
       "tag": "0035_add_spot_offers",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "5",
+      "when": 1763446570440,
+      "tag": "0036_drop_priority_players",
+      "breakpoints": true
     }
   ]
 }

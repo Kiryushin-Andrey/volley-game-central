@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Link, useNavigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuthenticatedUser } from './hooks/useAuthenticatedUser';
 import GamesList from './pages/GamesList';
 import GameDetails from './pages/GameDetails';
@@ -10,7 +10,6 @@ import CheckPayments from './pages/CheckPayments';
 import GameAdministrators from './pages/GameAdministrators';
 import PlayersHub from './pages/PlayersHub';
 import PlayerLevels from './pages/PlayerLevels';
-import PriorityPlayers from './pages/PriorityPlayers';
 import LoadingSpinner from './components/LoadingSpinner';
 import PhoneAuth from './components/auth/PhoneAuth';
 import './App.scss';
@@ -228,7 +227,7 @@ function App() {
         <Route path="/players" element={<PlayersHub />} />
         <Route path="/game-administrators" element={<GameAdministrators />} />
         <Route path="/player-levels" element={<PlayerLevels />} />
-        <Route path="/priority-players/:gameAdministratorId" element={<PriorityPlayers />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     );
   }

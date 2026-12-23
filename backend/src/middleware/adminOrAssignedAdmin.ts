@@ -3,8 +3,8 @@ import { db } from '../db';
 import { gameAdministrators, games } from '../db/schema';
 import { eq, and } from 'drizzle-orm';
 import {
-  adminAssignmentWithPositionsForGameFormat,
   asGameFormat,
+  isPositionsGame,
   type GameFormat,
 } from '../domain/gameFormat';
 
@@ -71,7 +71,7 @@ export async function isUserAssignedToGame(
         eq(gameAdministrators.dayOfWeek, dayOfWeek),
         eq(
           gameAdministrators.withPositions,
-          adminAssignmentWithPositionsForGameFormat(format),
+          isPositionsGame(format),
         ),
       )
     )
@@ -106,31 +106,3 @@ export async function isUserAssignedToGameById(
     gameFormat: asGameFormat(game.gameFormat),
   });
 }
-
-/**
- * Helper function to check if a user is assigned as administrator for a specific dayOfWeek + withPositions combination
- * @param userId - The user ID to check
- * @param dayOfWeek - The day of week (0=Monday, 6=Sunday)
- * @param withPositions - Whether this is for 5-1 games (true) or regular games (false)
- * @returns true if the user is assigned to this combination, false otherwise
- */
-export async function isUserAssignedAdminForDayAndPosition(
-  userId: number,
-  dayOfWeek: number,
-  withPositions: boolean
-): Promise<boolean> {
-  const assignments = await db
-    .select()
-    .from(gameAdministrators)
-    .where(
-      and(
-        eq(gameAdministrators.userId, userId),
-        eq(gameAdministrators.dayOfWeek, dayOfWeek),
-        eq(gameAdministrators.withPositions, withPositions)
-      )
-    )
-    .limit(1);
-
-  return assignments.length > 0;
-}
-

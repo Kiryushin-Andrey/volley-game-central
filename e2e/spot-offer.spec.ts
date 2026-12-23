@@ -65,7 +65,7 @@ async function createGameThenSetTiming(
   timing: {
     dateTime: Date;
     unregisterDeadlineHours: number;
-    gameFormat?: 'recreational' | 'positions' | 'priority_players';
+    gameFormat?: 'recreational' | 'positions';
   },
   maxPlayers: number,
 ) {

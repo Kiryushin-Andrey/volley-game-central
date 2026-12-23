@@ -761,18 +761,7 @@ export class GameDetailsViewModel {
           (gameDay.getTime() - opensDay.getTime()) / (24 * 60 * 60 * 1000),
         );
 
-        let message = `You can register for this game starting from ${opensAt.toLocaleDateString()} (${daysBefore} days before the game).`;
-
-        // Add disclaimer for non-priority users about priority players
-        if (
-          game.gameFormat === 'priority_players' &&
-          !game.isPriorityPlayer &&
-          isGameUpcoming(game.dateTime)
-        ) {
-          message += ' This game has priority players who can register ahead of others.';
-        }
-
-        return message;
+        return `You can register for this game starting from ${opensAt.toLocaleDateString()} (${daysBefore} days before the game).`;
       }
     }
 

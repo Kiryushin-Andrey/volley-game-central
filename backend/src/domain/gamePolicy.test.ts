@@ -4,7 +4,6 @@ import {
   DEFAULT_SPOT_OFFER_INVITE_SPACING_MS,
   GUEST_REGISTRATION_OPEN_DAYS,
   REGISTRATION_OPEN_DAYS,
-  REGULAR_PLAYER_REGISTRATION_OPEN_DAYS,
   baseRegistrationOpensAt,
   classifyGame,
   evaluateRegistrationEligibility,
@@ -20,52 +19,11 @@ import { INTERMEDIATE_LEVEL_REGISTRATION_OPEN_DAYS } from './positionsGameRegist
 
 describe('registrationOpenDaysFor', () => {
   it('returns guest window for guests', () => {
-    assert.equal(
-      registrationOpenDaysFor({
-        isGuest: true,
-        gameFormat: 'recreational',
-        isPriorityPlayer: false,
-      }),
-      GUEST_REGISTRATION_OPEN_DAYS,
-    );
+    assert.equal(registrationOpenDaysFor({ isGuest: true }), GUEST_REGISTRATION_OPEN_DAYS);
   });
 
-  it('returns base 10 days for recreational / positions self-registration', () => {
-    assert.equal(
-      registrationOpenDaysFor({
-        isGuest: false,
-        gameFormat: 'recreational',
-        isPriorityPlayer: false,
-      }),
-      REGISTRATION_OPEN_DAYS,
-    );
-    assert.equal(
-      registrationOpenDaysFor({
-        isGuest: false,
-        gameFormat: 'positions',
-        isPriorityPlayer: false,
-      }),
-      REGISTRATION_OPEN_DAYS,
-    );
-  });
-
-  it('returns 10 vs 3 days for priority-window games', () => {
-    assert.equal(
-      registrationOpenDaysFor({
-        isGuest: false,
-        gameFormat: 'priority_players',
-        isPriorityPlayer: true,
-      }),
-      REGISTRATION_OPEN_DAYS,
-    );
-    assert.equal(
-      registrationOpenDaysFor({
-        isGuest: false,
-        gameFormat: 'priority_players',
-        isPriorityPlayer: false,
-      }),
-      REGULAR_PLAYER_REGISTRATION_OPEN_DAYS,
-    );
+  it('returns base 10 days for non-guest self-registration', () => {
+    assert.equal(registrationOpenDaysFor({ isGuest: false }), REGISTRATION_OPEN_DAYS);
   });
 });
 

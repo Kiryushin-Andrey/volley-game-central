@@ -2,7 +2,6 @@ import {
   asGameFormat,
   GAME_FORMATS,
   isPositionsGame,
-  usesPriorityPlayerWindows,
   type GameFormat,
 } from './gameFormat';
 import {
@@ -11,14 +10,12 @@ import {
   type PositionsRegistrationEligibilityResult,
 } from './positionsGameRegistrationEligibility';
 
-/** Days before game start when base (priority / recreational) registration opens. */
+/** Days before game start when base registration opens. */
 export const REGISTRATION_OPEN_DAYS = 10;
 /** Days before game start when guest registration opens. */
 export const GUEST_REGISTRATION_OPEN_DAYS = 3;
-/** Days before game start when non-priority players may register on priority-window games. */
-export const REGULAR_PLAYER_REGISTRATION_OPEN_DAYS = 3;
 
-/** Default leave/unregister freeze window for recreational and priority-players games. */
+/** Default leave/unregister freeze window for recreational games. */
 export const DEFAULT_UNREGISTER_DEADLINE_HOURS_RECREATIONAL = 5;
 
 /** Default leave/unregister freeze window for positions games. */
@@ -79,27 +76,11 @@ export function classifyGame(game: GameForPolicy): GameCategory {
   return 'other';
 }
 
-/**
- * Day-count for when registration opens for a caller.
- * Priority-player table lookup stays outside; pass the boolean result here.
- */
+/** Day-count for when registration opens for a caller: guests 3 days, everyone else 10. */
 export function registrationOpenDaysFor(params: {
   isGuest: boolean;
-  gameFormat: GameFormat | string;
-  isPriorityPlayer: boolean;
 }): number {
-  if (params.isGuest) {
-    return GUEST_REGISTRATION_OPEN_DAYS;
-  }
-
-  const format = asGameFormat(String(params.gameFormat));
-  if (usesPriorityPlayerWindows(format)) {
-    return params.isPriorityPlayer
-      ? REGISTRATION_OPEN_DAYS
-      : REGULAR_PLAYER_REGISTRATION_OPEN_DAYS;
-  }
-
-  return REGISTRATION_OPEN_DAYS;
+  return params.isGuest ? GUEST_REGISTRATION_OPEN_DAYS : REGISTRATION_OPEN_DAYS;
 }
 
 /** Instant when a registration window opens given a day count. */

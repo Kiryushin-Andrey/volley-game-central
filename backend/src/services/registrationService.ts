@@ -5,7 +5,6 @@ import { POSITIONS_GAME_LEVEL_RESTRICTIONS_ENABLED } from '../config/positionsGa
 import {
   asGameFormat,
   type GameFormat,
-  usesPriorityPlayerWindows,
 } from '../domain/gameFormat';
 import {
   evaluateRegistrationEligibility,
@@ -102,17 +101,12 @@ function evaluateRegistrationWindow(params: {
   gameDateTime: Date;
   gameFormat: GameFormat;
   isGuest: boolean;
-  isPriorityPlayer: boolean;
   playerLevel: PlayerLevel | null;
   restrictionsEnabled: boolean;
   hostCanSelfRegister: boolean;
   hasExistingSelfRegistration: boolean;
 }): RegistrationWindowDecision {
-  const registrationOpenDays = registrationOpenDaysFor({
-    isGuest: params.isGuest,
-    gameFormat: params.gameFormat,
-    isPriorityPlayer: params.isPriorityPlayer,
-  });
+  const registrationOpenDays = registrationOpenDaysFor({ isGuest: params.isGuest });
   const baseOpensAt = registrationOpensAt(params.gameDateTime, registrationOpenDays);
   const eligibility = evaluateRegistrationEligibility({
     gameFormat: params.gameFormat,
@@ -149,7 +143,6 @@ export type PlaceRegistrationInput = {
   userId: number;
   guestName?: string | null;
   bringingTheBall?: boolean;
-  isPriorityPlayer: boolean;
   /** When placing a guest, whether the host may self-register (policy). */
   hostCanSelfRegister?: boolean;
   now?: Date;
@@ -242,7 +235,6 @@ export async function placeRegistration(
       gameDateTime,
       gameFormat,
       isGuest: false,
-      isPriorityPlayer: input.isPriorityPlayer,
       playerLevel,
       restrictionsEnabled: POSITIONS_GAME_LEVEL_RESTRICTIONS_ENABLED,
       hostCanSelfRegister: true,
@@ -256,7 +248,6 @@ export async function placeRegistration(
     gameDateTime,
     gameFormat,
     isGuest,
-    isPriorityPlayer: input.isPriorityPlayer,
     playerLevel,
     restrictionsEnabled: POSITIONS_GAME_LEVEL_RESTRICTIONS_ENABLED,
     hostCanSelfRegister,
@@ -276,9 +267,7 @@ export async function placeRegistration(
 
     const errorMessage = isGuest
       ? `Guest registration is only possible starting ${GUEST_REGISTRATION_OPEN_DAYS} days before the game`
-      : usesPriorityPlayerWindows(gameFormat)
-        ? `Registration is only possible starting ${windowDecision.registrationOpenDays} days before the game`
-        : `Registration is only possible starting ${REGISTRATION_OPEN_DAYS} days before the game`;
+      : `Registration is only possible starting ${REGISTRATION_OPEN_DAYS} days before the game`;
 
     return {
       ok: false,

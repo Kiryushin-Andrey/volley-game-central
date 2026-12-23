@@ -30,7 +30,6 @@ function sampleGame(overrides: Partial<Game> = {}): Game {
     guestRegistrationOpensAt: '2030-06-10T00:00:00.000Z',
     guestRegistrationOpenDays: 5,
     canRegisterGuest: true,
-    isPriorityPlayer: false,
     ...overrides,
   };
 }
