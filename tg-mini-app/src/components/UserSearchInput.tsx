@@ -7,18 +7,26 @@ import './UserSearchInput.scss';
 
 interface UserSearchInputProps {
   onSelectUser: (userId: number) => void;
+  /** Optional richer callback with the selected user's public info. */
+  onSelectUserInfo?: (user: UserOption) => void;
   onCancel: () => void;
   disabled?: boolean;
   placeholder?: string;
+  /** Focus the input on mount. Only for inputs opened by an explicit user
+   * action (dialogs, Add Participant); never for inputs always present on
+   * a page, where focusing would scroll the page to the input. */
+  autoFocus?: boolean;
 }
 
 type UserOption = UserPublicInfo;
 
 export const UserSearchInput: React.FC<UserSearchInputProps> = ({
   onSelectUser,
+  onSelectUserInfo,
   onCancel,
   disabled = false,
   placeholder = 'Search users...',
+  autoFocus = false,
 }) => {
   const [query, setQuery] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -77,6 +85,7 @@ export const UserSearchInput: React.FC<UserSearchInputProps> = ({
     setQuery('');
     setShowDropdown(false);
     onSelectUser(user.id);
+    onSelectUserInfo?.(user);
   };
 
   const clearSelection = () => {
@@ -148,7 +157,7 @@ export const UserSearchInput: React.FC<UserSearchInputProps> = ({
               placeholder={placeholder}
               disabled={disabled}
               className="search-input"
-              autoFocus
+              autoFocus={autoFocus}
             />
             {isLoading ? (
               <div className="input-spinner" aria-label="Loading" />

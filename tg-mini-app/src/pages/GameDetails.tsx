@@ -145,6 +145,7 @@ const GameDetails: React.FC<GameDetailsProps> = ({ user }) => {
               onCancel={() => viewModel.setShowUserSearch(false)}
               disabled={action.isActionLoading}
               placeholder="Search users to add..."
+              autoFocus
             />
           </div>
         )}
@@ -211,6 +212,7 @@ const GameDetails: React.FC<GameDetailsProps> = ({ user }) => {
               canDelete={isGameUpcoming(gameData.game.dateTime)}
               onDelete={() => viewModel.handleDeleteGame()}
               onEdit={() => navigate(`/game/${gameId}/edit`)}
+              showEditButton={user.isAdmin}
               canSendPaymentRequests={
                 (isGamePast(gameData.game.dateTime) || gameData.game.readonly) &&
                 gameData.game.paymentAmount > 0 &&

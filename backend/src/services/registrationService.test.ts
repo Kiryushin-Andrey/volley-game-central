@@ -144,26 +144,26 @@ describe('registration service', { concurrency: false }, () => {
     }
   });
 
-  it('promotes the first stored waitlisted player when a roster spot frees', async () => {
+  it('promotes the first stored waitlisted player when a confirmed spot frees', async () => {
     const host = await createUser('Promote Host');
     const game = await createGame(host.id, 3);
-    const rosterA = await createUser('Promote A');
-    const rosterB = await createUser('Promote B');
+    const confirmedA = await createUser('Promote A');
+    const confirmedB = await createUser('Promote B');
     const guestHost = await createUser('Promote Guest Host');
     const waitlisted = await createUser('Promote Waitlisted');
-    await seedRegistration(game.id, rosterA.id, new Date('2026-06-01T10:00:00Z'));
-    await seedRegistration(game.id, rosterB.id, new Date('2026-06-01T10:01:00Z'));
+    await seedRegistration(game.id, confirmedA.id, new Date('2026-06-01T10:00:00Z'));
+    await seedRegistration(game.id, confirmedB.id, new Date('2026-06-01T10:01:00Z'));
     await seedRegistration(game.id, guestHost.id, new Date('2026-06-01T10:02:00Z'), 'Pat');
     await seedRegistration(game.id, waitlisted.id, new Date('2026-06-01T10:03:00Z'));
 
     const removed = await removeRegistration({
       game,
-      userId: rosterA.id,
+      userId: confirmedA.id,
       now: new Date('2026-06-01T12:00:00Z'),
     });
     assert.equal(removed.ok, true);
     if (removed.ok) {
-      assert.equal(removed.removedWasOnRoster, true);
+      assert.equal(removed.removedWasConfirmed, true);
       assert.equal(removed.promoted?.userId, waitlisted.id);
     }
   });
@@ -185,12 +185,12 @@ describe('registration service', { concurrency: false }, () => {
     });
     assert.equal(removed.ok, true);
     if (removed.ok) {
-      assert.equal(removed.removedWasOnRoster, false);
+      assert.equal(removed.removedWasConfirmed, false);
       assert.equal(removed.promoted, null);
     }
   });
 
-  it('promotes nobody when the waitlist is empty after a roster leave', async () => {
+  it('promotes nobody when the waitlist is empty after a confirmed-player leave', async () => {
     const host = await createUser('Empty Waitlist Host');
     const game = await createGame(host.id, 3);
     const first = await createUser('Empty Waitlist First');
@@ -209,7 +209,7 @@ describe('registration service', { concurrency: false }, () => {
     }
   });
 
-  it('returns stored registrations that move onto the roster when capacity grows', async () => {
+  it('returns stored registrations that move onto the confirmed players when capacity grows', async () => {
     const host = await createUser('Capacity Host');
     const game = await createGame(host.id, 2);
     const seeded = [];
@@ -300,7 +300,7 @@ describe('registration service', { concurrency: false }, () => {
     const host = await createUser('Offer Gate Host');
     const outsider = await createUser('Offer Gate Outsider');
     const game = await createGame(host.id, 2, GAME_AT);
-    const roster = await seedRegistration(
+    const confirmed = await seedRegistration(
       game.id,
       host.id,
       new Date('2026-06-01T10:00:00Z'),
@@ -308,7 +308,7 @@ describe('registration service', { concurrency: false }, () => {
 
     await db.insert(spotOffers).values({
       gameId: game.id,
-      registrationId: roster.id,
+      registrationId: confirmed.id,
       offererUserId: host.id,
       nextActionAt: new Date('2026-06-18T12:00:00Z'),
     });

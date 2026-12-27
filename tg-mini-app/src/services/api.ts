@@ -236,6 +236,16 @@ export const gamesApi = {
     await api.delete(`/games/admin/${gameId}`);
   },
 
+  /** Cancel a future game due to insufficient players (notifies registered users). */
+  cancelGame: async (gameId: number): Promise<void> => {
+    await api.post(`/games/admin/${gameId}/cancel`);
+  },
+
+  /** Detach a game from its roster, making all properties editable. */
+  detachGame: async (gameId: number): Promise<void> => {
+    await api.post(`/games/admin/${gameId}/detach`);
+  },
+
   updateGame(gameId: number, gameData: {
     dateTime: string;
     maxPlayers: number;
@@ -372,22 +382,6 @@ export const playerLevelsApi = {
 // Game administrators API endpoints
 export const gameAdministratorsApi = {
   /**
-   * Get all game administrator assignments
-   */
-  getAll: async (): Promise<GameAdministrator[]> => {
-    const response = await api.get('/game-administrators');
-    return response.data;
-  },
-
-  /**
-   * Create a new game administrator assignment
-   */
-  create: async (data: { dayOfWeek: number; withPositions: boolean; userId: number }): Promise<GameAdministrator> => {
-    const response = await api.post('/game-administrators', data);
-    return response.data;
-  },
-
-  /**
    * Get current user's administrator assignments
    */
   getMyAssignments: async (): Promise<GameAdministrator[]> => {
@@ -395,12 +389,6 @@ export const gameAdministratorsApi = {
     return response.data;
   },
 
-  /**
-   * Delete a game administrator assignment
-   */
-  delete: async (id: number): Promise<void> => {
-    await api.delete(`/game-administrators/${id}`);
-  },
 };
 
 // Bunq-related API endpoints
@@ -565,10 +553,79 @@ export interface UnpaidRegistration {
 
 export interface GameAdministrator {
   id: number;
-  dayOfWeek: number; // 0 = Monday, 1 = Tuesday, ..., 6 = Sunday
-  withPositions: boolean; // true for 5-1 games, false for regular games
+  rosterId: number;
   userId: number;
   createdAt: string; // ISO string from backend
+}
+
+export interface RosterAdministrator {
+  userId: number;
   user: UserPublicInfo;
 }
+
+export interface Roster {
+  id: number;
+  dayOfWeek: number; // 0 = Monday, 1 = Tuesday, ..., 6 = Sunday
+  timeOfDay: string; // 'HH:mm' Amsterdam wall clock
+  startDate: string; // 'YYYY-MM-DD'
+  endDate: string; // 'YYYY-MM-DD'
+  gameFormat: import('../types').GameFormat;
+  maxPlayers: number;
+  unregisterDeadlineHours: number;
+  paymentAmount: number; // cents
+  pricingMode: PricingMode;
+  locationName: string | null;
+  locationLink: string | null;
+  title: string | null;
+  createdAt: string;
+  updatedAt: string;
+  createdById: number;
+  exceptionDates: string[]; // 'YYYY-MM-DD'
+  administrators: RosterAdministrator[];
+}
+
+export interface RosterInput {
+  dayOfWeek: number;
+  timeOfDay: string;
+  startDate: string;
+  endDate: string;
+  gameFormat: import('../types').GameFormat;
+  maxPlayers: number;
+  unregisterDeadlineHours: number;
+  paymentAmount: number; // cents
+  pricingMode: PricingMode;
+  locationName?: string | null;
+  locationLink?: string | null;
+  title?: string | null;
+  exceptionDates: string[];
+  administratorUserIds: number[];
+}
+
+export interface RosterSyncSummary {
+  created: number;
+  updated: number;
+  deleted: number;
+}
+
+export const rostersApi = {
+  list: async (): Promise<Roster[]> => {
+    const response = await api.get('/rosters');
+    return response.data;
+  },
+  get: async (id: number): Promise<Roster> => {
+    const response = await api.get(`/rosters/${id}`);
+    return response.data;
+  },
+  create: async (data: RosterInput): Promise<{ roster: Roster; sync: RosterSyncSummary }> => {
+    const { sync, ...roster } = await api.post('/rosters', data).then((r) => r.data);
+    return { roster, sync };
+  },
+  update: async (id: number, data: RosterInput): Promise<{ roster: Roster; sync: RosterSyncSummary }> => {
+    const { sync, ...roster } = await api.put(`/rosters/${id}`, data).then((r) => r.data);
+    return { roster, sync };
+  },
+  delete: async (id: number): Promise<void> => {
+    await api.delete(`/rosters/${id}`);
+  },
+};
 

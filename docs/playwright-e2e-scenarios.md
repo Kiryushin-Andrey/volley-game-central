@@ -128,21 +128,21 @@ Spec: `e2e/game-details-participant.spec.ts`
 
 Spec: `e2e/spot-offer.spec.ts`
 
-Post-deadline roster transfer offers (#55). Playwright stack sets short `SPOT_OFFER_INVITE_SPACING_MS` / `SPOT_OFFER_POLLER_INTERVAL_MS` so waitlist invite spacing is testable. Private invite DMs require `telegram_id` (set via DB helper); Telegram network sends are suppressed in `DEV_MODE` but invite rows + synthetic message ids are still written.
+Post-deadline confirmed-player spot transfer offers (#55). Playwright stack sets short `SPOT_OFFER_INVITE_SPACING_MS` / `SPOT_OFFER_POLLER_INTERVAL_MS` so waitlist invite spacing is testable. Private invite DMs require `telegram_id` (set via DB helper); Telegram network sends are suppressed in `DEV_MODE` but invite rows + synthetic message ids are still written.
 
 Named mid-test screenshots are attached via `testInfo.attach` (config `screenshot: 'on'` only keeps the final frame) for guest Offer UI and Accept-hidden views.
 
 - [x] E2E-OFFER-001: Before leave deadline: `Leave Game` visible, `Offer my spot` hidden; after deadline: `Offer my spot` available, player stays registered after creating an offer.
-- [x] E2E-OFFER-002: Waitlisted participant accepts an open offer and takes the same roster registration row (`id` + `createdAt` preserved).
+- [x] E2E-OFFER-002: Waitlisted participant accepts an open offer and takes the same confirmed registration row (`id` + `createdAt` preserved).
 - [x] E2E-OFFER-003: After invite spacing, the next waitlisted user receives an invite row; the **first** invitee can still accept.
 - [x] E2E-OFFER-004: Eligible **non-waitlisted** user accepts during waitlist walk (no invite row) **and** after public-phase create (≤5h to game); **Join Game** is hidden while the offer is open.
 - [x] E2E-OFFER-005: Cancel self offer; host with self + guest offers cancels the guest offer via matching `guestName` without clearing the self offer, then cancels self.
-- [x] E2E-OFFER-006: Concurrent double accept from two browsers: exactly one winner on the roster.
+- [x] E2E-OFFER-006: Concurrent double accept from two browsers: exactly one winner among confirmed players.
 - [x] E2E-OFFER-007: Host offers a guest spot; another user accepts and replaces that guest registration row.
 - [x] E2E-OFFER-008: On a **positions** game with level restrictions, a **beginner** sees the offer banner but **not** Accept; an eligible (advanced) outsider sees Accept.
-- [x] E2E-OFFER-009: Offerer sees own offer banner without Accept; already-on-roster players see the offer banner without Accept; an eligible outsider sees Accept.
+- [x] E2E-OFFER-009: Offerer sees own offer banner without Accept; already-confirmed players see the offer banner without Accept; an eligible outsider sees Accept.
 - [x] E2E-OFFER-010: Re-offer chain A→B→C keeps the same registration row (`id` + `createdAt`); two fulfilled `spot_offers` rows share that `registration_id`.
-- [x] E2E-OFFER-011: While any open spot offer exists, an eligible outsider sees **Accept** and no **Join Game** (even with roster capacity); after the offer is cancelled, **Join Game** returns.
+- [x] E2E-OFFER-011: While any open spot offer exists, an eligible outsider sees **Accept** and no **Join Game** (even with confirmed capacity); after the offer is cancelled, **Join Game** returns.
 
 ## Registration window scenarios
 
@@ -177,7 +177,7 @@ Spec: `e2e/game-form.spec.ts`
 - [x] E2E-FORM-007: Global Admin opens `Edit Game Settings` from game details, updates title/location/capacity/deadline/toggles, saves, and sees the updated details.
 - [x] E2E-FORM-008: Global Admin cancels editing and returns to game details without persisting changes.
 - [x] E2E-FORM-009: Required fields and numeric bounds prevent invalid game creation, including missing date, maximum players below minimum, and negative cost.
-- [x] E2E-FORM-010: On a past game after payment requests were sent, Global Admin still opens **Edit Game Settings**, changes a field such as title, saves, and sees the update on game details (participant roster lock does not block metadata edits).
+- [x] E2E-FORM-010: On a past game after payment requests were sent, Global Admin still opens **Edit Game Settings**, changes a field such as title, saves, and sees the update on game details (confirmed-player lock does not block metadata edits).
 - [x] E2E-FORM-011: Global Admin creates a saved total-cost game and sees the calculated per-participant price on game details.
 - [x] E2E-FORM-012: Global Admin edits a total-cost game and sees the per-participant preview update when maximum players changes.
 
@@ -190,12 +190,12 @@ Spec: `e2e/game-administration.spec.ts`
 - [x] E2E-ADMIN-003: Global Admin adds an existing user to a readonly game and to a past game via **Add Participant** and `Search users to add...`.
 - [x] E2E-ADMIN-004: Global Admin removes a player from a readonly game and the players list updates.
 - [x] E2E-ADMIN-005: Global Admin opens player info from a player row and sees the selected user's display name.
-- [x] E2E-ADMIN-006: Assigned Admin can manage games for their assigned day/type, including creating a game and reaching permitted admin actions.
+- [x] E2E-ADMIN-006: Assigned Admin can manage games for their assigned day/type, including creating a game and reaching permitted admin actions. (Merged into E2E-ROSTER-006.)
 - [x] E2E-ADMIN-007: Assigned Admin cannot access global-only routes such as game administrator assignment management.
 - [x] E2E-ADMIN-008: Non-admin Participant A cannot reach create/edit/admin-only screens by direct URL and is redirected or blocked.
 - [x] E2E-ADMIN-009: Assigned Admin receives a 403 error when creating a game on a weekday outside their assignment.
 - [x] E2E-ADMIN-010: Assigned Admin receives a 403 error when saving edits to a game outside their assignment.
-- [x] E2E-ADMIN-011: On a past paid game (Bunq enabled, Participant A registered): Global Admin adds Participant B via **Add Participant** before payment requests; sends payment requests; **Add Participant** is then unavailable while B remains on the roster.
+- [x] E2E-ADMIN-011: On a past paid game (Bunq enabled, Participant A registered): Global Admin adds Participant B via **Add Participant** before payment requests; sends payment requests; **Add Participant** is then unavailable while B remains among confirmed players.
 - [x] E2E-ADMIN-012: On a past or readonly game: Global Admin removes a player before payment requests; after sending payment requests, **Remove player** is unavailable and active rows show **Paid** / **Unpaid** controls instead.
 - [x] E2E-ADMIN-013: Global Admin opens player info for a user with outstanding payment requests, sees `Unpaid games` listing the game, and **Send payment reminder** completes with UI success feedback (do not assert SMS/Telegram delivery).
 - [x] E2E-ADMIN-014: On a readonly past game with cost (Bunq enabled): before payment requests, **Add guest** with `Invited by` / inviter search adds a guest; after payment requests are sent, inviter search is absent and **Add guest** cannot add new entries (readonly or registration-closed error in the dialog).
@@ -205,19 +205,23 @@ Spec: `e2e/game-administration.spec.ts`
 
 Spec: `e2e/game-rules-and-display.spec.ts`
 
-Covers roster rules on open upcoming games, past-game waitlist visibility, total-cost pricing display, and 5-1 vs non-5-1 visual styling. Scenario IDs for these tests are listed in the sections above (`ADMIN-015`, `GAME-012`–`013`, `FORM-011`–`012`, `HOME-016`–`017`).
+Covers confirmed-player rules on open upcoming games, past-game waitlist visibility, total-cost pricing display, and 5-1 vs non-5-1 visual styling. Scenario IDs for these tests are listed in the sections above (`ADMIN-015`, `GAME-012`–`013`, `FORM-011`–`012`, `HOME-016`–`017`).
 
-## Game administrator assignment scenarios
+## Recurring roster scenarios
 
-Spec: `e2e/game-administrators-assignment.spec.ts`
+Spec: `e2e/rosters.spec.ts`
 
-- [x] E2E-ASSIGN-001: Global Admin opens `Game Administrators` and sees existing assignments or the empty state.
-- [x] E2E-ASSIGN-002: Global Admin opens `Add Assignment`, selects day of week, toggles `5-1 positions game`, selects Assigned Admin through user search, and creates the assignment. *(Covered in the same test as ASSIGN-003.)*
-- [x] E2E-ASSIGN-003: Newly assigned admin appears in the assignments list with day and optional `5-1` badge. *(Covered in the same test as ASSIGN-002.)*
-- [x] E2E-ASSIGN-004: Global Admin opens player info from an administrator assignment row.
-- [x] E2E-ASSIGN-005: Global Admin deletes an assignment after confirming the browser prompt.
-- [x] E2E-ASSIGN-006: Global Admin cancels assignment deletion and the assignment remains.
-- [x] E2E-ASSIGN-007: Non-admin Participant A is redirected away from `/game-administrators`.
+- [x] E2E-ROSTER-001: Global Admin creates a roster via the UI; list cards look like game cards (weekday + time, location tag, yellow/green left border by game type, no player counters), and clicking a card opens its edit form; future games are generated.
+- [x] E2E-ROSTER-002: Editing a roster (max players, exception date) updates eligible future games and removes the exception occurrence.
+- [x] E2E-ROSTER-003: Deleting a roster from its edit form removes its future generated games.
+- [x] E2E-ROSTER-004: Non-admin is redirected away from `/rosters`.
+- [x] E2E-ROSTER-005: Roster-linked game edit form has inherited fields disabled; the **Detach** link in the roster notice clears the link and enables editing.
+- [x] E2E-ROSTER-006: A roster-assigned admin can manage roster games (delete only, no game settings) while an unassigned user cannot; the assigned admin adds and removes a player on both a readonly roster game and a past, non-readonly roster game. (Covers former E2E-ADMIN-006, E2E-ROSTER-010, E2E-ROSTER-011.)
+- [x] E2E-ROSTER-007: Future game with registrations shows **Keep game / Cancel & notify players / Delete without notifications**; cancelling deletes the game.
+- [x] E2E-ROSTER-008: Future game without registrations deletes via the plain confirmation, without the notification dialog.
+- [x] E2E-ROSTER-009: A game with payment requests cannot be deleted (409).
+
+Game administrators are now assigned inside the roster create/edit form (multiple per roster, with a Bunq settings button per administrator); the standalone Game Administrators page and weekday/format assignment scenarios were removed.
 
 ## Cross-user and state-transition scenarios
 
@@ -239,7 +243,7 @@ Spec: `e2e/bunq-webhook.spec.ts`
 
 Spec: `e2e/bunq-config.spec.ts`
 
-Routes: `/bunq-settings` (global admin’s own credentials), `/bunq-settings/user/:assignedUserId` (global admin configuring an assigned game administrator’s credentials). Entry points: games home **Bunq Settings** cog (`title="Bunq Settings"`), or **Configure Bunq Settings** on a row in `Game Administrators`.
+Routes: `/bunq-settings` (global admin’s own credentials), `/bunq-settings/user/:assignedUserId` (global admin configuring an assigned game administrator’s credentials). Entry points: games home **Bunq Settings** cog (`title="Bunq Settings"`), or the Bunq settings button next to an administrator in the roster create/edit form.
 
 - [x] E2E-BUNQ-CONFIG-001: Global Admin opens Bunq Settings from the games home and sees `Bunq Settings`, loading complete, and status text `Bunq integration is disabled`.
 - [x] E2E-BUNQ-CONFIG-002: Global Admin clicks `Enable Bunq Integration`, sees `Specify Bunq API Credentials` with API Key, API Key Name, and Password fields, and cannot submit until all three are filled.
@@ -260,7 +264,7 @@ Spec: `e2e/bunq-pay.spec.ts`
 Past or readonly games with `paymentAmount > 0`, Bunq enabled for the collecting admin, and no `fullyPaid` flag show **Send payment requests** (`title="Send payment requests to unpaid players"`). Prepare games via UI: create with cost, register players, then move date to the past through **Edit Game Settings** (do not set dates via DB).
 
 - [x] E2E-BUNQ-PAY-001: Global Admin with Bunq enabled opens a past paid game and sees the send-payment-requests control; an upcoming game with the same cost does not show it.
-- [x] E2E-BUNQ-PAY-002: Global Admin sends payment requests: password dialog → popup `Payment requests sent` → `Payments collected by` with admin display name, active players show `Unpaid` (or `Paid` if settled), and roster add/remove controls are locked as in E2E-ADMIN-011 and E2E-ADMIN-012.
+- [x] E2E-BUNQ-PAY-002: Global Admin sends payment requests: password dialog → popup `Payment requests sent` → `Payments collected by` with admin display name, active players show `Unpaid` (or `Paid` if settled), and confirmed-player add/remove controls are locked as in E2E-ADMIN-011 and E2E-ADMIN-012.
 - [x] E2E-BUNQ-PAY-003: After payment requests were sent for all unpaid active players, **Send payment requests** is hidden or a second send via UI reports zero new requests created.
 - [x] E2E-BUNQ-PAY-004: Invalid Bunq password on send keeps the password dialog open with `Invalid password` and does not show the success popup.
 - [x] E2E-BUNQ-PAY-005: Assigned Admin with their own Bunq configured (via CONFIG-009) can send payment requests on a past game they administer; Participant A does not see send-payment controls on the same game.

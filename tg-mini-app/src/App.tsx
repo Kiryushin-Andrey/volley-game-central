@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Link, Navigate, useNavigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Link, Navigate, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { useAuthenticatedUser } from './hooks/useAuthenticatedUser';
 import GamesList from './pages/GamesList';
 import GameDetails from './pages/GameDetails';
@@ -7,7 +7,8 @@ import CreateGame from './pages/CreateGame';
 import EditGameSettings from './pages/EditGameSettings';
 import BunqSettings from './pages/BunqSettings';
 import CheckPayments from './pages/CheckPayments';
-import GameAdministrators from './pages/GameAdministrators';
+import Rosters from './pages/Rosters';
+import RosterForm from './pages/RosterForm';
 import PlayersHub from './pages/PlayersHub';
 import PlayerLevels from './pages/PlayerLevels';
 import LoadingSpinner from './components/LoadingSpinner';
@@ -18,6 +19,27 @@ import { initAppTheme } from './utils/theme';
 import { authApi, userApi, getBuildInfo } from './services/api';
 import EditDisplayNameDialog from './components/EditDisplayNameDialog';
 import { getTelegramStartParam, parseGameIdFromStartParam } from './utils/telegram';
+
+/**
+ * Scroll to the top on PUSH navigation (forward moves: navigate(), Links).
+ * PUSH via pushState does not reset window.scrollY, so a long previous page
+ * (e.g. the roster form) would otherwise leave the new page scrolled down
+ * underneath the sticky header. POP (Back/Forward) is left alone so the
+ * browser can restore the previous scroll position.
+ * Must be inside Router context.
+ */
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  const navigationType = useNavigationType();
+
+  React.useEffect(() => {
+    if (navigationType === 'PUSH') {
+      window.scrollTo(0, 0);
+    }
+  }, [pathname, navigationType]);
+
+  return null;
+}
 
 /**
  * Component to handle deep linking from Telegram start parameter
@@ -225,7 +247,9 @@ function App() {
         <Route path="/bunq-settings/user/:assignedUserId" element={<BunqSettings />} />
         <Route path="/check-payments" element={<CheckPayments />} />
         <Route path="/players" element={<PlayersHub />} />
-        <Route path="/game-administrators" element={<GameAdministrators />} />
+        <Route path="/rosters" element={<Rosters />} />
+        <Route path="/rosters/new" element={<RosterForm />} />
+        <Route path="/rosters/:id/edit" element={<RosterForm />} />
         <Route path="/player-levels" element={<PlayerLevels />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
@@ -259,6 +283,7 @@ function App() {
   // Always render the app container with content
   return (
     <Router>
+      <ScrollToTop />
       {/* Handle deep linking from Telegram start parameter */}
       <DeepLinkHandler user={user} />
       <div className="app-container">

@@ -5,7 +5,7 @@ import { eq } from 'drizzle-orm';
 
 const router = Router();
 
-// Get current user's administrator assignments (available to all authenticated users)
+// Current user's roster administrator assignments (authenticated users only).
 router.get('/', async (req, res) => {
   try {
     if (!req.user?.id) {
@@ -13,7 +13,12 @@ router.get('/', async (req, res) => {
     }
 
     const assignments = await db
-      .select()
+      .select({
+        id: gameAdministrators.id,
+        rosterId: gameAdministrators.rosterId,
+        userId: gameAdministrators.userId,
+        createdAt: gameAdministrators.createdAt,
+      })
       .from(gameAdministrators)
       .where(eq(gameAdministrators.userId, req.user.id));
 

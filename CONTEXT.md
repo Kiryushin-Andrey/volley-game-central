@@ -34,8 +34,12 @@ A user flagged to manage **Player level** assignments (`is_tc` on the user recor
 _Avoid_: TC (use spelled-out term in glossary; “TC” is fine in UI labels if the club prefers)
 
 **Assigned game administrator**:
-A user assigned to run games for specific weekdays and formats via `game_administrators`. May manage games, rosters, and related flows for those assignments. Cannot view or change **Player level** or **Level assignment record** unless also a **Technical Committee member** or **Global administrator**.
+A user assigned to run games for a **Roster** via `game_administrators` (multiple administrators per roster allowed). Authorization is derived from the roster linked to a game, not from weekday/format. May manage games and related flows for those rosters. Cannot view or change **Player level** or **Level assignment record** unless also a **Technical Committee member** or **Global administrator**. Assigned in the roster create/edit form by a **Global administrator**.
 _Avoid_: Restricted admin (informal), game administrator when meaning global admin
+
+**Roster**:
+A recurring schedule template (weekday, time of day (Amsterdam wall-clock `HH:mm`), inclusive date range, exception dates) plus inherited game properties (format, max players, unregister deadline, pricing/cost, location, title). Creating, updating, or deleting a roster synchronizes future games; past games and games with registrations are never changed. Managed by **Global administrator**s only. Participant-side wording uses “confirmed players” / waitlist; “roster” is reserved for this schedule template.
+_Avoid_: Schedule template, recurring game (use Roster for the template; generated instances are games)
 
 **Players hub**:
 Admin landing page (toolbar “Players” → `/players`) with links to game administrators and player levels management. Shown only to **Global administrator**s.
@@ -55,13 +59,13 @@ _Avoid_: Base policy (informal code comment shorthand for this window)
 Guests may be registered starting 3 days before game start (`GUEST_REGISTRATION_OPEN_DAYS`), and only when the host may self-register. Distinct from the **Base registration window**.
 
 **Intermediate registration window**:
-For positions games, an intermediate player may register (roster or waitlist) only starting 3 days before game start. Before that window, registration is rejected entirely — no early waitlist.
+For positions games, an intermediate player may register (confirmed or waitlist) only starting 3 days before game start. Before that window, registration is rejected entirely — no early waitlist.
 
 **Positions game level restrictions**:
 When active, player levels determine who may register for **Positions games** only (beginner blocked; intermediate from 3 days out; advanced and unassigned unrestricted). Does not apply to recreational games. When inactive, level does not affect registration — useful for a phased rollout.
 
 **Grandfathered registration**:
-A player who is already on the roster or waitlist for a positions game keeps that spot when their level changes or when restrictions are turned on. They are not removed automatically.
+A player who is already confirmed or on the waitlist for a positions game keeps that spot when their level changes or when restrictions are turned on. They are not removed automatically.
 
 **Level-blocked re-registration**:
 After a level-blocked player unregisters from a positions game, they cannot re-join that game via self-serve registration while restrictions apply and their level still blocks them.
@@ -122,13 +126,13 @@ Modal showing a player's profile. Which sections appear depends only on the **vi
 - Level edit surfaces — resolved: dialog **sections** are **role-based only**; **Player level** is **editable** only on **Player levels page**, read-only in the dialog at all other entry points.
 - TC membership management — resolved: `is_tc` set manually in the database; no grant/revoke UI or API in the app.
 - TC player info dialog scope — resolved: TC (non–global-admin) sees identity + level + **Level assignment record** only; no unpaid games, reminders, or block/unblock.
-- TC game details access — resolved: **Technical Committee member** (including TC-only) can tap roster/waitlist on **Game details** to open **Player info dialog** only (`canOpenPlayerInfo`); read-only level there; no remove player, guests, payments, or other **Assigned game administrator** controls unless they also hold that role or **Global administrator**.
+- TC game details access — resolved: **Technical Committee member** (including TC-only) can tap confirmed/waitlist on **Game details** to open **Player info dialog** only (`canOpenPlayerInfo`); read-only level there; no remove player, guests, payments, or other **Assigned game administrator** controls unless they also hold that role or **Global administrator**.
 - Assigned admin level visibility — resolved: **Assigned game administrator** without TC/global admin sees no level fields in **Player info dialog** or elsewhere.
 - Player info dialog behavior — resolved: which sections appear is determined by **viewer role** only (same at every entry point); whether **Player level** is editable depends on opening from **Player levels page** vs elsewhere (read-only).
 - TC admin route access — resolved: TC-only users cannot navigate to **Players hub** or game administrators pages; they use **Player levels page** and **Game details** participant dialog only.
 - Unassigned display (TC / global admin) — resolved: show “Unassigned” to global administrators and Technical Committee members in dialog and on player levels page; no **Level assignment record** until first assignment.
 - Session exposes isTc — resolved: `/users/me` includes `isTc` for client routing and UI checks; `playerLevel` remains omitted for all users on that endpoint.
-- Game roster level data — resolved: **do not** embed level on participant user objects.
+- Game confirmed-player level data — resolved: **do not** embed level on participant user objects.
 - Player level profile fetch — resolved: lazy per-user fetch when **Player info dialog** opens (not on game payload, not full-list preload at sign-in).
 - Player level profile API — resolved: dedicated `GET /player-levels/users/:userId` for lazy dialog load; list endpoint unchanged for management page.
 - Player levels level filter — resolved: client-side **level multiselect** on **Player levels page** (category-filter pattern), combinable with name filter (PRD stories 31–32).

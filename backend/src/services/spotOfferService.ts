@@ -34,11 +34,11 @@ export type SpotOfferErrorCode =
   | 'readonly'
   | 'past'
   | 'before_deadline'
-  | 'not_roster'
+  | 'not_confirmed'
   | 'not_found'
   | 'duplicate_open'
   | 'self_accept'
-  | 'already_roster'
+  | 'already_confirmed'
   | 'offer_closed'
   | 'ineligible'
   | 'forbidden';
@@ -498,7 +498,7 @@ export async function acceptSpotOffer(
     if (offeredIndex === -1 || isWaitlistAtIndex(offeredIndex, game.maxPlayers)) {
       return {
         ok: false as const,
-        code: 'not_roster' as const,
+        code: 'not_confirmed' as const,
         status: 409,
         error: 'This offered spot is no longer available',
       };
@@ -506,15 +506,15 @@ export async function acceptSpotOffer(
 
     const offeredReg = ordered[offeredIndex];
 
-    // Reject if acceptor already has any roster registration (self or guest).
+    // Reject if acceptor already has any confirmed registration (self or guest).
     const acceptorRegs = mapRegistrationsWithWaitlist(ordered, game.maxPlayers).filter(
       (r) => r.userId === acceptorUserId,
     );
-    const onRoster = acceptorRegs.some((r) => !r.isWaitlist);
-    if (onRoster) {
+    const isConfirmed = acceptorRegs.some((r) => !r.isWaitlist);
+    if (isConfirmed) {
       return {
         ok: false as const,
-        code: 'already_roster' as const,
+        code: 'already_confirmed' as const,
         status: 403,
         error: 'You already have a spot for this game',
       };
@@ -608,7 +608,7 @@ export async function acceptSpotOffer(
       const replacer = recipients.find((user) => user.id === acceptorUserId);
       if (offerer) {
         const spot = guestSpot ? "your guest's spot" : 'your spot';
-        const attendance = guestSpot ? 'Your guest is off the roster.' : "You're off the roster.";
+        const attendance = guestSpot ? 'Your guest is out of the game.' : "You're out of the game.";
         await notifyUser(
           offerer,
           `✅ Another player took ${spot} for the volleyball game on <b>${formattedDate}</b>. ${attendance}`,

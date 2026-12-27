@@ -9,11 +9,14 @@ import './GameFormFields.scss';
 interface GameFormFieldsProps {
   state: GameFormState;
   viewModel: GameFormViewModel;
+  /** Roster-linked games: schedule/game properties are read-only (detach first). */
+  readOnlyInherited?: boolean;
 }
 
 export const GameFormFields: React.FC<GameFormFieldsProps> = ({
   state,
   viewModel,
+  readOnlyInherited = false,
 }) => {
   const {
     selectedDate,
@@ -34,13 +37,14 @@ export const GameFormFields: React.FC<GameFormFieldsProps> = ({
         <label htmlFor="dateTime">Game Date & Time:</label>
         <div className="datepicker-container">
           <DatePicker
+            disabled={readOnlyInherited}
             selected={selectedDate}
             onChange={(date) => viewModel.handleDateChange(date)}
             showTimeSelect
             timeFormat="HH:mm"
             timeIntervals={15}
             timeCaption="Time"
-            dateFormat="MMMM d, yyyy HH:mm"
+            dateFormat="dd/MM/yyyy HH:mm"
             placeholderText="Select date and time"
             className="datepicker-input"
             calendarClassName="datepicker-calendar"
@@ -55,6 +59,7 @@ export const GameFormFields: React.FC<GameFormFieldsProps> = ({
         <input
           type="number"
           id="maxPlayers"
+          disabled={readOnlyInherited}
           value={maxPlayers}
           onChange={(e) => viewModel.handleMaxPlayersChange(parseInt(e.target.value))}
           min="2"
@@ -68,6 +73,7 @@ export const GameFormFields: React.FC<GameFormFieldsProps> = ({
         <input
           type="number"
           id="unregisterDeadlineHours"
+          disabled={readOnlyInherited}
           value={unregisterDeadlineHours}
           onChange={(e) => viewModel.handleUnregisterDeadlineHoursChange(parseInt(e.target.value))}
           min="0"
@@ -83,6 +89,7 @@ export const GameFormFields: React.FC<GameFormFieldsProps> = ({
       <div className="form-group">
         <ToggleSwitch
           id="pricingMode"
+          disabled={readOnlyInherited}
           checked={pricingMode === PricingMode.TOTAL_COST}
           onChange={(checked) => viewModel.handlePricingModeChange(checked ? PricingMode.TOTAL_COST : PricingMode.PER_PARTICIPANT)}
           label={pricingMode === PricingMode.TOTAL_COST ? 'Specify total game cost' : 'Specify game cost per participant'}
@@ -101,6 +108,7 @@ export const GameFormFields: React.FC<GameFormFieldsProps> = ({
         <input
           type="number"
           id="paymentAmount"
+          disabled={readOnlyInherited}
           value={paymentAmountDisplay}
           onChange={(e) => viewModel.handlePaymentAmountChange(e)}
           step="0.01"
@@ -119,6 +127,7 @@ export const GameFormFields: React.FC<GameFormFieldsProps> = ({
         <input
           type="text"
           id="locationName"
+          disabled={readOnlyInherited}
           value={locationName}
           onChange={(e) => viewModel.handleLocationNameChange(e.target.value)}
           placeholder="e.g. Victoria Park, Amsterdam"
@@ -131,6 +140,7 @@ export const GameFormFields: React.FC<GameFormFieldsProps> = ({
         <input
           type="url"
           id="locationLink"
+          disabled={readOnlyInherited}
           value={locationLink}
           onChange={(e) => viewModel.handleLocationLinkChange(e.target.value)}
           placeholder="Paste a Google/Apple Maps link (optional)"
@@ -145,6 +155,7 @@ export const GameFormFields: React.FC<GameFormFieldsProps> = ({
         <input
           type="text"
           id="title"
+          disabled={readOnlyInherited}
           value={title}
           onChange={(e) => viewModel.handleTitleChange(e.target.value)}
           placeholder="e.g. Tournament Final, Friendly Match"
@@ -159,6 +170,7 @@ export const GameFormFields: React.FC<GameFormFieldsProps> = ({
         <label htmlFor="gameFormat">Game format:</label>
         <select
           id="gameFormat"
+          disabled={readOnlyInherited}
           value={gameFormat}
           onChange={(e) => viewModel.handleGameFormatChange(e.target.value)}
         >

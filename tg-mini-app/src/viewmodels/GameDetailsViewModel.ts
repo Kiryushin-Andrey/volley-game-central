@@ -438,19 +438,57 @@ export class GameDetailsViewModel {
   }
 
   private async deleteGame(gameId: number): Promise<void> {
+    const game = this.state.gameData?.game;
+    // Future games with registered players need an explicit choice about
+    // notifications; everything else deletes without ceremony.
+    const hasRegistrations = (game?.registrations?.length ?? 0) > 0;
+    const isFuture = game ? new Date(game.dateTime).getTime() > Date.now() : false;
+
+    if (isFuture && hasRegistrations) {
+      this.prompts.showPopup(
+        {
+          title: 'Remove game?',
+          message:
+            'This game has registered players. Cancel it and notify everyone, or delete it without notifications?',
+          buttons: [
+            { type: 'cancel', id: 'keep', text: 'Keep game' },
+            { type: 'destructive', id: 'cancel_notify', text: 'Cancel & notify players' },
+            { type: 'destructive', id: 'delete_silent', text: 'Delete without notifications' },
+          ],
+        },
+        async (choice) => {
+          if (choice === 'cancel_notify') {
+            await this.removeGame(gameId, 'cancel');
+          } else if (choice === 'delete_silent') {
+            await this.removeGame(gameId, 'delete');
+          }
+        },
+      );
+      return;
+    }
+
     this.prompts.showConfirm('Are you sure you want to delete this game? This action cannot be undone.', async (confirmed) => {
       if (!confirmed) return;
-      try {
-        this.setAction({ isActionLoading: true });
-        await this.gamesApi.deleteGame(gameId);
-        this.navigate('/');
-      } catch (error) {
-        logDebug('Error deleting game:');
-        logDebug(error);
-        this.prompts.showPopup({ title: 'Error', message: 'Failed to delete the game. Please try again.', buttons: [{ type: 'ok' }] });
-        this.setAction({ isActionLoading: false });
-      }
+      await this.removeGame(gameId, 'delete');
     });
+  }
+
+  private async removeGame(gameId: number, mode: 'delete' | 'cancel'): Promise<void> {
+    try {
+      this.setAction({ isActionLoading: true });
+      if (mode === 'cancel') {
+        await this.gamesApi.cancelGame(gameId);
+      } else {
+        await this.gamesApi.deleteGame(gameId);
+      }
+      this.navigate('/');
+    } catch (error: any) {
+      logDebug('Error deleting game:');
+      logDebug(error);
+      const message = error?.response?.data?.error || 'Failed to delete the game. Please try again.';
+      this.prompts.showPopup({ title: 'Error', message, buttons: [{ type: 'ok' }] });
+      this.setAction({ isActionLoading: false });
+    }
   }
 
   // Helper methods for dialog state updates
@@ -829,7 +867,7 @@ export class GameDetailsViewModel {
         };
       }
 
-      // After leave deadline: Offer my spot (roster only, not waitlist, no existing self offer)
+      // After leave deadline: Offer my spot (confirmed only, not waitlist, no existing self offer)
       if (
         !userRegistration.isWaitlist &&
         !mySelfOffer &&
@@ -979,10 +1017,10 @@ export class GameDetailsViewModel {
     if (offer.offererUserId === this.user.id) return false;
     if (game.canAcceptSpotOffer === false) return false;
 
-    const onRoster = game.registrations.some(
+    const isConfirmed = game.registrations.some(
       (r) => r.userId === this.user.id && !r.isWaitlist,
     );
-    return !onRoster;
+    return !isConfirmed;
   }
 
   /**

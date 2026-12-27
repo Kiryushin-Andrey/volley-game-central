@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import {
   addParticipantViaUi,
+  attachScreenshot,
   cleanupE2eData,
   createDevUserViaApi,
   createGameViaUi,
@@ -17,37 +18,13 @@ import {
   sendPaymentRequestsViaUi,
   switchToUser,
   waitForBackend,
+  createRosterViaUi,
 } from './support/fixtures';
 
 type AdminAssignmentViaUiOptions = {
   dayOptionValue?: string;
   withPositions?: boolean;
 };
-
-async function createAdminAssignmentViaUi(
-  page: import('@playwright/test').Page,
-  userDisplayName: string,
-  options?: AdminAssignmentViaUiOptions
-) {
-  const dayOptionValue = options?.dayOptionValue ?? '6';
-  const withPositions = options?.withPositions ?? false;
-
-  await page.goto('/players');
-  await page.getByRole('link', { name: 'Game administrators' }).click();
-  await expect(page.getByRole('heading', { name: 'Game Administrators' })).toBeVisible();
-  await page.getByRole('button', { name: 'Add Assignment' }).click();
-  await page.getByLabel('Day of Week').selectOption(dayOptionValue);
-  const positionsCheckbox = page.getByRole('checkbox', { name: /5-1 positions game/i });
-  if (withPositions) {
-    await positionsCheckbox.check();
-  } else {
-    await positionsCheckbox.uncheck();
-  }
-  await page.getByPlaceholder('Search for a user...').fill(userDisplayName);
-  await page.getByText(userDisplayName, { exact: true }).click();
-  await page.getByRole('button', { name: 'Create' }).click();
-  await expect(page.getByText(userDisplayName)).toBeVisible();
-}
 
 test.describe('games home scenarios', () => {
   test.beforeEach(async ({ request }) => {
@@ -208,12 +185,20 @@ test.describe('games home scenarios', () => {
     const globalAdmin = await createDevUserViaApi(request, testInfo, 'Assignment Home Creator', true);
     const assignedAdmin = await createDevUserViaApi(request, testInfo, 'Assigned Home Admin');
     await devLoginAs(page, globalAdmin);
-    await createAdminAssignmentViaUi(page, assignedAdmin.displayName);
+    await createRosterViaUi(page, testInfo, {
+      dayOfWeek: 0,
+      timeOfDay: '20:00',
+      startDate: '2030-01-07',
+      endDate: '2030-01-07',
+      title: e2eTitle(testInfo, 'Home Assignment Roster'),
+      administrators: [assignedAdmin],
+    });
 
     await switchToUser(page, assignedAdmin);
 
     await expect(page.getByTitle('Create New Game')).toBeVisible();
     await expect(page.getByTitle('Players')).toHaveCount(0);
+    await attachScreenshot(page, testInfo, '011-assigned-admin-home-create-only');
   });
 
   test('E2E-HOME-012 home error state retries after games API failure', async ({ page }, testInfo) => {

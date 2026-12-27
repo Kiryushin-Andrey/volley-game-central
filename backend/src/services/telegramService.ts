@@ -259,7 +259,7 @@ export const LATE_SIGNOUT_THRESHOLD_HOURS = 48;
 
 /**
  * Send a late sign-out notification to the format-keyed topic within TELEGRAM_GROUP_ID.
- * Called when a roster spot opens with no one on the waitlist (any format).
+ * Called when a confirmed spot opens with no one on the waitlist (any format).
  * Silently skips if group id or the matching topic env is unset.
  */
 export async function sendLateSignoutGroupNotification(

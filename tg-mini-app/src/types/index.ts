@@ -49,7 +49,7 @@ export type GameCategory = 'thursday-5-1' | 'sunday' | 'other';
 
 /**
  * Fields shared by GET /games (list) and GET /games/:id (detail).
- * List does not need detail-only eligibility / roster / collector fields.
+ * List does not need detail-only eligibility / confirmed players / collector fields.
  */
 export interface GameSummary {
   id: number;
@@ -67,6 +67,8 @@ export interface GameSummary {
   title?: string | null;
   createdAt: Date | null;
   createdById: number;
+  /** Roster this game was generated from; null/undefined for manual games. */
+  rosterId?: number | null;
   category: GameCategory;
   guestRegistrationOpensAt: string;
   guestRegistrationOpenDays: number;
@@ -93,7 +95,7 @@ export interface GameWithStats extends GameSummary {
   userRegistration?: GameRegistration;
 }
 
-/** Detail payload from GET /games/:id — summary plus roster and self-serve gates. */
+/** Detail payload from GET /games/:id — summary plus confirmed players and self-serve gates. */
 export interface Game extends GameSummary {
   /** Always present; `null` when no payment collector is set. */
   collectorUser: CollectorUser | null;

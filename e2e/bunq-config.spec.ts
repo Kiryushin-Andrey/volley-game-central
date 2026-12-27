@@ -3,6 +3,7 @@ import {
   BUNQ_E2E_API_KEY,
   BUNQ_E2E_API_KEY_NAME,
   BUNQ_E2E_PASSWORD,
+  attachScreenshot,
   cleanupE2eData,
   createDevUserViaApi,
   devLoginAs,
@@ -17,23 +18,9 @@ import {
   submitBunqCredentialsForm,
   waitForBackend,
   waitForBunqSettingsReady,
+  createRosterViaUi,
+  e2eTitle,
 } from './support/fixtures';
-
-async function createAdminAssignmentForUser(
-  page: import('@playwright/test').Page,
-  assigneeDisplayName: string
-) {
-  await page.goto('/game-administrators');
-  await expect(page.getByRole('heading', { name: 'Game Administrators' })).toBeVisible();
-  await page.getByRole('button', { name: 'Add Assignment' }).click();
-  await expect(page.getByRole('heading', { name: 'New Assignment' })).toBeVisible();
-  await page.getByLabel('Day of Week').selectOption('6');
-  await page.getByRole('checkbox', { name: /5-1 positions game/i }).uncheck();
-  await page.getByPlaceholder('Search for a user...').fill(assigneeDisplayName);
-  await page.getByText(assigneeDisplayName, { exact: true }).click();
-  await page.getByRole('button', { name: 'Create' }).click();
-  await expect(page.getByText(assigneeDisplayName)).toBeVisible();
-}
 
 test.describe('Bunq integration configuration scenarios', () => {
   test.beforeEach(async ({ request }) => {
@@ -170,11 +157,20 @@ test.describe('Bunq integration configuration scenarios', () => {
     const admin = await createDevUserViaApi(request, testInfo, 'Bunq Config Assign Global', true);
     const assigned = await createDevUserViaApi(request, testInfo, 'Bunq Config Assign Target');
     await devLoginAs(page, admin);
-    await createAdminAssignmentForUser(page, assigned.displayName);
-
-    const assignmentRow = page.locator('.administrator-item').filter({ hasText: assigned.displayName });
-    await assignmentRow.getByTitle('Configure Bunq Settings').click();
-    await waitForBunqSettingsReady(page, new RegExp(`Bunq Settings \\(${assigned.displayName}\\)`));
+    const { id: rosterId } = await createRosterViaUi(page, testInfo, {
+      dayOfWeek: 0,
+      timeOfDay: '20:00',
+      startDate: '2030-01-07',
+      endDate: '2030-01-07',
+      title: e2eTitle(testInfo, 'Bunq Config Roster'),
+      administrators: [assigned],
+    });
+    await page.goto(`/rosters/${rosterId}/edit`);
+    await expect(page.getByRole('link', { name: `Bunq settings for ${assigned.displayName}` })).toBeVisible();
+    await attachScreenshot(page, testInfo, '009-roster-edit-administrators');
+    await page.getByRole('link', { name: `Bunq settings for ${assigned.displayName}` }).click();
+    await waitForBunqSettingsReady(page, new RegExp(`Bunq Settings \\(\\${assigned.displayName}\\)`));
+    await attachScreenshot(page, testInfo, '009-bunq-settings-for-assigned');
 
     await openBunqCredentialsForm(page);
     await fillBunqCredentialsForm(page, {
@@ -186,6 +182,7 @@ test.describe('Bunq integration configuration scenarios', () => {
 
     await expect(page.getByText(/Bunq integration enabled successfully/i)).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText(/Bunq integration is enabled/)).toBeVisible();
+    await attachScreenshot(page, testInfo, '009-bunq-settings-enabled');
   });
 
   test('E2E-BUNQ-CONFIG-010 participant cannot manage Bunq settings', async ({ page, request }, testInfo) => {

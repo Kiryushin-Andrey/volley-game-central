@@ -1,6 +1,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import {
   assignPlayerLevelViaApi,
+  attachScreenshot,
   cleanupE2eData,
   countSpotOfferInvites,
   createDevUserViaApi,
@@ -20,15 +21,7 @@ import {
   waitForBackend,
 } from './support/fixtures';
 
-/** Named mid-test screenshots for the HTML report (`screenshot: 'on'` only captures the end). */
-async function attachScreenshot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await testInfo.attach(name, {
-    body: await page.screenshot({ fullPage: true }),
-    contentType: 'image/png',
-  });
-}
-
-async function joinGame(page: Page, bringBall = false, expectedStatus = "You're in") {
+async function joinGame(page: import('@playwright/test').Page, bringBall = false, expectedStatus = "You're in") {
   await page.getByRole('button', { name: 'Join Game' }).click();
   await expect(page.getByRole('heading', { name: 'Will you bring a volleyball?' })).toBeVisible();
   await page
@@ -138,24 +131,24 @@ test.describe('offer my spot scenarios', () => {
     await attachScreenshot(page, testInfo, '01-after-offering-own-spot');
   });
 
-  test('E2E-OFFER-002 waitlisted accept keeps the same roster place', async ({
+  test('E2E-OFFER-002 waitlisted accept keeps the same confirmed place', async ({
     page,
     request,
   }, testInfo) => {
     const admin = await createDevUserViaApi(request, testInfo, 'Offer Accept Admin', true);
     const offerer = await createDevUserViaApi(request, testInfo, 'Offer Accept Offerer');
-    const rosterMate = await createDevUserViaApi(request, testInfo, 'Offer Accept Mate');
+    const confirmedMate = await createDevUserViaApi(request, testInfo, 'Offer Accept Mate');
     const waitlisted = await createDevUserViaApi(request, testInfo, 'Offer Accept Wait');
 
     await setUserTelegramId(waitlisted.id, `e2e-tg-${waitlisted.id}`);
 
     await devLoginAs(page, admin);
     const timing = postDeadlineWaitlistWalkGameTime();
-    // Form enforces maxPlayers min=2; fill roster then waitlist.
+    // Form enforces maxPlayers min=2; fill confirmed players then waitlist.
     const game = await createGameThenSetTiming(page, testInfo, 'Offer Waitlist Accept', timing, 2);
 
     await registerForGameViaUi(page, offerer, game.id);
-    await registerForGameViaUi(page, rosterMate, game.id);
+    await registerForGameViaUi(page, confirmedMate, game.id);
     await registerForGameViaUi(page, waitlisted, game.id, 'Waitlist');
 
     const before = await getRegistrationOwner(game.id, 0);
@@ -190,7 +183,7 @@ test.describe('offer my spot scenarios', () => {
   }, testInfo) => {
     const admin = await createDevUserViaApi(request, testInfo, 'Offer Spacing Admin', true);
     const offerer = await createDevUserViaApi(request, testInfo, 'Offer Spacing Offerer');
-    const rosterMate = await createDevUserViaApi(request, testInfo, 'Offer Spacing Mate');
+    const confirmedMate = await createDevUserViaApi(request, testInfo, 'Offer Spacing Mate');
     const first = await createDevUserViaApi(request, testInfo, 'Offer Spacing First');
     const second = await createDevUserViaApi(request, testInfo, 'Offer Spacing Second');
 
@@ -202,7 +195,7 @@ test.describe('offer my spot scenarios', () => {
     const game = await createGameThenSetTiming(page, testInfo, 'Offer Spacing', timing, 2);
 
     await registerForGameViaUi(page, offerer, game.id);
-    await registerForGameViaUi(page, rosterMate, game.id);
+    await registerForGameViaUi(page, confirmedMate, game.id);
     await registerForGameViaUi(page, first, game.id, 'Waitlist');
     await registerForGameViaUi(page, second, game.id, 'Waitlist');
 
@@ -244,7 +237,7 @@ test.describe('offer my spot scenarios', () => {
   }, testInfo) => {
     const admin = await createDevUserViaApi(request, testInfo, 'Offer Outsider Admin', true);
     const offererWalk = await createDevUserViaApi(request, testInfo, 'Offer Outsider Offerer Walk');
-    const rosterMate = await createDevUserViaApi(request, testInfo, 'Offer Outsider Mate');
+    const confirmedMate = await createDevUserViaApi(request, testInfo, 'Offer Outsider Mate');
     const waitlisted = await createDevUserViaApi(request, testInfo, 'Offer Outsider Wait');
     const outsiderWalk = await createDevUserViaApi(request, testInfo, 'Offer Outsider Walk');
     const offererPublic = await createDevUserViaApi(request, testInfo, 'Offer Outsider Offerer Pub');
@@ -262,7 +255,7 @@ test.describe('offer my spot scenarios', () => {
       2,
     );
     await registerForGameViaUi(page, offererWalk, walkGame.id);
-    await registerForGameViaUi(page, rosterMate, walkGame.id);
+    await registerForGameViaUi(page, confirmedMate, walkGame.id);
     await registerForGameViaUi(page, waitlisted, walkGame.id, 'Waitlist');
 
     await switchToUser(page, offererWalk);
@@ -427,7 +420,7 @@ test.describe('offer my spot scenarios', () => {
       .poll(async () => {
         const owner = await getRegistrationOwner(game.id, 0);
         return owner?.userId === claimerA.id || owner?.userId === claimerB.id;
-      }, { timeout: 15_000, message: 'exactly one claimer should own the offered roster row' })
+      }, { timeout: 15_000, message: 'exactly one claimer should own the offered confirmed row' })
       .toBe(true);
 
     const owner = await getRegistrationOwner(game.id, 0);
@@ -534,13 +527,13 @@ test.describe('offer my spot scenarios', () => {
     await attachScreenshot(page, testInfo, '08-advanced-outsider-sees-accept');
   });
 
-  test('E2E-OFFER-009 roster mate sees offer banner without Accept; outsider can Accept', async ({
+  test('E2E-OFFER-009 confirmed mate sees offer banner without Accept; outsider can Accept', async ({
     page,
     request,
   }, testInfo) => {
     const admin = await createDevUserViaApi(request, testInfo, 'Offer Hidden Admin', true);
     const offerer = await createDevUserViaApi(request, testInfo, 'Offer Hidden Offerer');
-    const rosterMate = await createDevUserViaApi(request, testInfo, 'Offer Hidden Mate');
+    const confirmedMate = await createDevUserViaApi(request, testInfo, 'Offer Hidden Mate');
     const outsider = await createDevUserViaApi(request, testInfo, 'Offer Hidden Outsider');
 
     await devLoginAs(page, admin);
@@ -548,7 +541,7 @@ test.describe('offer my spot scenarios', () => {
     const game = await createGameThenSetTiming(page, testInfo, 'Offer Accept Hidden', timing, 2);
 
     await registerForGameViaUi(page, offerer, game.id);
-    await registerForGameViaUi(page, rosterMate, game.id);
+    await registerForGameViaUi(page, confirmedMate, game.id);
 
     await switchToUser(page, offerer);
     await page.goto(`/game/${game.id}`);
@@ -558,11 +551,11 @@ test.describe('offer my spot scenarios', () => {
     await expect(page.getByRole('button', { name: 'Accept' })).toHaveCount(0);
     await attachScreenshot(page, testInfo, '09-offerer-own-offer-banner');
 
-    await switchToUser(page, rosterMate);
+    await switchToUser(page, confirmedMate);
     await page.goto(`/game/${game.id}`);
     await expect(page.getByText(/is offering a spot for the game/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Accept' })).toHaveCount(0);
-    await attachScreenshot(page, testInfo, '09-roster-mate-banner-without-accept');
+    await attachScreenshot(page, testInfo, '09-confirmed-mate-banner-without-accept');
 
     await switchToUser(page, outsider);
     await page.goto(`/game/${game.id}`);
@@ -662,7 +655,7 @@ test.describe('offer my spot scenarios', () => {
 
     await devLoginAs(page, admin);
     const timing = postDeadlinePublicPhaseGameTime();
-    // Capacity left so outsider could otherwise Join Game onto the roster
+    // Capacity left so outsider could otherwise Join Game onto the confirmed players
     const game = await createGameThenSetTiming(page, testInfo, 'Offer Join Gate', timing, 4);
     await registerForGameViaUi(page, offerer, game.id);
 

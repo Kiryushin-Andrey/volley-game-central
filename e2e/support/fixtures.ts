@@ -191,13 +191,20 @@ export function e2eTitle(testInfo: TestInfo, label: string) {
   return `E2E ${label} ${uniqueRunId(testInfo)}`;
 }
 
+/** ISO yyyy-mm-dd -> dd/MM/yyyy, matching the roster form's DatePicker. */
+export function isoToEuropeanDate(iso: string): string {
+  const [year, month, day] = iso.split('-');
+  return `${day}/${month}/${year}`;
+}
+
 export function formatGameDateTimeForInput(date: Date) {
-  const month = date.toLocaleString('en-US', { month: 'long' });
-  const day = date.getDate();
+  // Must match the picker's dateFormat (dd/MM/yyyy HH:mm) in GameFormFields.
+  const day = date.getDate().toString().padStart(2, '0');
+  const month = (date.getMonth() + 1).toString().padStart(2, '0');
   const year = date.getFullYear();
   const hours = date.getHours().toString().padStart(2, '0');
   const minutes = date.getMinutes().toString().padStart(2, '0');
-  return `${month} ${day}, ${year} ${hours}:${minutes}`;
+  return `${day}/${month}/${year} ${hours}:${minutes}`;
 }
 
 export async function setCheckbox(page: Page, selector: string, checked = true) {
@@ -357,10 +364,22 @@ export async function cleanupE2eData() {
        where g.title like 'E2E %'
      )`,
   );
-  await pool.query(`delete from game_registrations where game_id in (select id from games where title like 'E2E %')`);
+  await pool.query(`delete from game_registrations where game_id in (
+     select id from games where title like 'E2E %' or created_by_id in (select id from users where display_name like 'E2E %')
+   )`);
+  await pool.query(`delete from spot_offers where game_id in (
+     select id from games where title like 'E2E %' or created_by_id in (select id from users where display_name like 'E2E %')
+   )`);
+  await pool.query(`delete from roster_exception_dates where roster_id in (
+     select id from rosters where created_by_id in (select id from users where display_name like 'E2E %')
+   )`);
   await pool.query(`delete from game_administrators where user_id in (select id from users where display_name like 'E2E %')`);
+  await pool.query(`delete from game_administrators where roster_id in (
+     select id from rosters where created_by_id in (select id from users where display_name like 'E2E %')
+   )`);
+  await pool.query(`delete from rosters where created_by_id in (select id from users where display_name like 'E2E %')`);
   await pool.query(`delete from bunq_credentials where user_id in (select id from users where display_name like 'E2E %')`);
-  await pool.query(`delete from games where title like 'E2E %'`);
+  await pool.query(`delete from games where title like 'E2E %' or created_by_id in (select id from users where display_name like 'E2E %')`);
   await pool.query(`delete from users where display_name like 'E2E %'`);
 }
 
@@ -742,4 +761,168 @@ export async function getPaymentRequestIdForUserRegistration(gameId: number, use
 
 export async function closeDbPool() {
   await pool.end();
+}
+
+
+export type UiRosterInput = {
+  dayOfWeek: number;
+  timeOfDay: string;
+  startDate: string;
+  endDate: string;
+  gameFormat?: 'recreational' | 'positions';
+  maxPlayers?: number;
+  unregisterDeadlineHours?: number;
+  paymentAmount?: number; // cents
+  pricingMode?: 'per_participant' | 'total_cost';
+  locationName?: string | null;
+  locationLink?: string | null;
+  title?: string;
+  exceptionDates?: string[];
+  administrators?: DevUser[];
+};
+
+/** POST /api/rosters — call immediately before clicking Create Roster. */
+export function waitForRosterCreateResponse(page: Page) {
+  return page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      /\/api\/rosters$/.test(new URL(response.url()).pathname)
+  );
+}
+
+/**
+ * Create a roster through the New Roster form (the caller must already be
+ * logged in as a global admin on `page`). Sync runs server-side, so the
+ * returned `sync` counts reflect generated games, as with the API.
+ */
+export async function createRosterViaUi(
+  page: Page,
+  testInfo: TestInfo,
+  input: UiRosterInput,
+): Promise<{ id: number; sync: { created: number; updated: number; deleted: number } }> {
+  await page.goto('/rosters/new');
+  await expect(page.getByRole('heading', { name: 'New Roster' })).toBeVisible();
+
+  await page.locator('#dayOfWeek').selectOption(String(input.dayOfWeek));
+  await page.locator('#timeOfDay').fill(input.timeOfDay);
+  await page.locator('#startDate').fill(isoToEuropeanDate(input.startDate));
+  await page.locator('#startDate').press('Enter');
+  await page.locator('#endDate').fill(isoToEuropeanDate(input.endDate));
+  await page.locator('#endDate').press('Enter');
+  for (const exceptionDate of input.exceptionDates ?? []) {
+    await page.locator('#newExceptionDate').fill(isoToEuropeanDate(exceptionDate));
+    await page.locator('#newExceptionDate').press('Enter');
+    await page.getByRole('button', { name: 'Add' }).click();
+    await expect(
+      page.locator('.exception-item').filter({ hasText: exceptionDate })
+    ).toBeVisible();
+  }
+  if (input.gameFormat) {
+    await page.locator('#gameFormat').selectOption(input.gameFormat);
+  }
+  await page.locator('#maxPlayers').fill(String(input.maxPlayers ?? 10));
+  await page.locator('#unregisterDeadlineHours').fill(
+    String(input.unregisterDeadlineHours ?? 5),
+  );
+  if (input.pricingMode) {
+    await page.locator('#pricingMode').selectOption(input.pricingMode);
+  }
+  await page
+    .locator('#paymentAmount')
+    .fill(((input.paymentAmount ?? 500) / 100).toFixed(2));
+  if (input.locationName != null) {
+    await page.locator('#locationName').fill(input.locationName);
+  }
+  if (input.locationLink != null) {
+    await page.locator('#locationLink').fill(input.locationLink);
+  }
+  await page.locator('#title').fill(input.title ?? e2eTitle(testInfo, 'Roster'));
+  for (const administrator of input.administrators ?? []) {
+    await page
+      .getByPlaceholder('Search users to add as administrators...')
+      .fill(administrator.displayName);
+    const result = page
+      .locator('.user-search-item')
+      .filter({ hasText: administrator.displayName })
+      .first();
+    await expect(result).toBeVisible();
+    await result.click();
+    await expect(
+      page.locator('.administrator-item').filter({ hasText: administrator.displayName })
+    ).toBeVisible();
+  }
+
+  const createResponsePromise = waitForRosterCreateResponse(page);
+  await page.getByRole('button', { name: 'Create Roster' }).click();
+  const createResponse = await createResponsePromise;
+  expect(createResponse.ok()).toBeTruthy();
+  const body = (await createResponse.json()) as {
+    id: number;
+    sync: { created: number; updated: number; deleted: number };
+  };
+  expect(body.id).toBeGreaterThan(0);
+
+  await expect(page).toHaveURL(/\/rosters$/);
+
+  return { id: body.id, sync: body.sync };
+}
+
+export async function listRosterGames(rosterId: number): Promise<Array<{ id: number; dateTime: Date; maxPlayers: number; rosterId: number | null }>> {
+  const result = await pool.query(
+    `select id, date_time as "dateTime", max_players as "maxPlayers", roster_id as "rosterId"
+       from games where roster_id = $1 order by date_time`,
+    [rosterId],
+  );
+  return result.rows;
+}
+
+export async function getGameById(gameId: number): Promise<Record<string, unknown> | null> {
+  const result = await pool.query(`select * from games where id = $1`, [gameId]);
+  return result.rows[0] ?? null;
+}
+
+/** Insert a registration plus a payment request row directly (payment-guard setup). */
+export async function insertRegistrationWithPaymentRequest(gameId: number, userId: number): Promise<void> {
+  const registration = await pool.query(
+    `insert into game_registrations (game_id, user_id) values ($1, $2) returning id`,
+    [gameId, userId],
+  );
+  await pool.query(
+    `insert into payment_requests
+       (game_registration_id, user_id, amount_cents, payment_request_id, payment_link, monetary_account_id)
+     values ($1, $2, 500, $3, 'https://bunq.example/e2e', 1)`,
+    [registration.rows[0].id, userId, `e2e-payment-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`],
+  );
+}
+
+/**
+ * Retarget an existing game's date directly in the DB. Needed only for
+ * states neither sync nor the UI can produce: roster sync creates future
+ * games only, and the Edit Game Settings form is read-only for
+ * roster-linked games (detaching would drop the roster link). Prefer
+ * letting sync create the game, then retargeting its date here.
+ */
+export async function setGameDateTimeDirectly(gameId: number, dateTime: Date): Promise<void> {
+  await pool.query(`update games set date_time = $2 where id = $1`, [gameId, dateTime]);
+}
+
+/**
+ * Named mid-test screenshot attached to the test report.
+ * `screenshot: 'on'` in playwright.config.ts only captures the final state,
+ * so capture every distinct mid-test UI state explicitly (after the assertion
+ * that proves it is on screen, before the next action). One per distinct
+ * state only — never duplicate a state already captured, and never call
+ * this after the final UI action, which `screenshot: 'on'` already captures
+ * automatically. Native dialogs (window.confirm) cannot be captured —
+ * screenshot before and after.
+ */
+export async function attachScreenshot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
+  await testInfo.attach(name, {
+    body: await page.screenshot({
+      fullPage: true,
+      // Keep the header at the document top even when the test has scrolled.
+      style: '.app-header { position: static !important; }',
+    }),
+    contentType: 'image/png',
+  });
 }

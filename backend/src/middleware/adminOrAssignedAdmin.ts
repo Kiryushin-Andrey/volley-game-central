@@ -2,35 +2,27 @@ import { Request, Response, NextFunction } from 'express';
 import { db } from '../db';
 import { gameAdministrators, games } from '../db/schema';
 import { eq, and } from 'drizzle-orm';
-import {
-  asGameFormat,
-  isPositionsGame,
-  type GameFormat,
-} from '../domain/gameFormat';
 
 /**
  * Middleware to check if the authenticated user is either:
  * 1. A global admin (isAdmin === true), OR
- * 2. An assigned administrator (has at least one gameAdministrators assignment)
- * 
- * This middleware should be used after the authMiddleware
+ * 2. An assigned administrator (has at least one game_administrators assignment)
+ *
+ * This middleware should be used after the authMiddleware.
  */
 export const adminOrAssignedAdminMiddleware = async (
   req: Request,
   res: Response,
   next: NextFunction
 ) => {
-  // Check if user exists and is authenticated
   if (!req.user) {
     return res.status(401).json({ error: 'Authentication required' });
   }
 
-  // Global admins always have access
   if (req.user.isAdmin) {
     return next();
   }
 
-  // Check if user is an assigned administrator
   const assignments = await db
     .select()
     .from(gameAdministrators)
@@ -41,38 +33,21 @@ export const adminOrAssignedAdminMiddleware = async (
     return res.status(403).json({ error: 'Admin or assigned administrator access required' });
   }
 
-  // User is an assigned administrator, proceed
   next();
 };
 
-/**
- * Helper function to check if a user is assigned as administrator for a specific game
- * @param userId - The user ID to check
- * @param game - The game object with dateTime and gameFormat
- * @returns true if the user is assigned to this game, false otherwise
- */
-export async function isUserAssignedToGame(
+/** True if the user administers the given roster. */
+export async function isUserAssignedToRoster(
   userId: number,
-  game: { dateTime: Date | string; gameFormat: GameFormat | string }
+  rosterId: number
 ): Promise<boolean> {
-  const format = asGameFormat(String(game.gameFormat));
-  const gameDate = new Date(game.dateTime);
-  // Get day of week (0=Monday, 6=Sunday)
-  // JavaScript: 0=Sunday, 1=Monday, ..., 6=Saturday
-  let dayOfWeek = gameDate.getDay();
-  dayOfWeek = dayOfWeek === 0 ? 6 : dayOfWeek - 1; // Convert to Monday=0 format
-
   const assignments = await db
     .select()
     .from(gameAdministrators)
     .where(
       and(
         eq(gameAdministrators.userId, userId),
-        eq(gameAdministrators.dayOfWeek, dayOfWeek),
-        eq(
-          gameAdministrators.withPositions,
-          isPositionsGame(format),
-        ),
+        eq(gameAdministrators.rosterId, rosterId),
       )
     )
     .limit(1);
@@ -81,28 +56,22 @@ export async function isUserAssignedToGame(
 }
 
 /**
- * Helper function to check if a user is assigned as administrator for a game by gameId
- * @param userId - The user ID to check
- * @param gameId - The game ID
- * @returns true if the user is assigned to this game, false otherwise
+ * True if the user administers the roster linked to a game by gameId.
+ * Unlinked games are global-admin only.
  */
 export async function isUserAssignedToGameById(
   userId: number,
   gameId: number
 ): Promise<boolean> {
   const gameResults = await db
-    .select()
+    .select({ rosterId: games.rosterId })
     .from(games)
     .where(eq(games.id, gameId))
     .limit(1);
 
-  if (gameResults.length === 0) {
+  if (gameResults.length === 0 || gameResults[0].rosterId == null) {
     return false;
   }
 
-  const game = gameResults[0];
-  return isUserAssignedToGame(userId, {
-    dateTime: game.dateTime,
-    gameFormat: asGameFormat(game.gameFormat),
-  });
+  return isUserAssignedToRoster(userId, gameResults[0].rosterId);
 }

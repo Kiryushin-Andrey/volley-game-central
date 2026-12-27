@@ -78,6 +78,7 @@ const GuestRegistrationDialog: React.FC<GuestRegistrationDialogProps> = ({
                 onCancel={() => setInviterUserId(null)}
                 disabled={isProcessing}
                 placeholder="Search user (inviter)..."
+                autoFocus
               />
             </div>
           )}

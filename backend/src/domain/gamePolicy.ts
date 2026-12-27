@@ -129,7 +129,7 @@ export function evaluateRegistrationEligibility(
   return positionsGameRegistrationEligibility(input);
 }
 
-// --- Spot offers (post-deadline roster transfer) ---
+// --- Spot offers (post-deadline confirmed-player spot transfer) ---
 
 /** Fixed hours before game when spot-offer public announce becomes due (not per-game deadline). */
 export const SPOT_OFFER_PUBLIC_ANNOUNCE_HOURS = 5;
@@ -148,7 +148,7 @@ export function spotOfferInviteSpacingMs(): number {
   return DEFAULT_SPOT_OFFER_INVITE_SPACING_MS;
 }
 
-/** Instant when leave/unregister freezes for roster players. */
+/** Instant when leave/unregister freezes for confirmed players. */
 export function leaveDeadlineAt(
   gameDateTime: Date | string,
   unregisterDeadlineHours: number,
@@ -169,7 +169,7 @@ export type SpotOfferCreateGate =
   | { ok: true }
   | {
       ok: false;
-      code: 'readonly' | 'past' | 'before_deadline' | 'not_roster';
+      code: 'readonly' | 'past' | 'before_deadline' | 'not_confirmed';
       error: string;
     };
 
@@ -217,7 +217,7 @@ export function evaluateSpotOfferCreateGate(params: {
   if (isWaitlistAtIndex(index, game.maxPlayers)) {
     return {
       ok: false,
-      code: 'not_roster',
+      code: 'not_confirmed',
       error: 'Only players with a spot for the game can offer it',
     };
   }

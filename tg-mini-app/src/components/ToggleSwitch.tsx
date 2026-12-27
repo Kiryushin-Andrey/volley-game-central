@@ -6,6 +6,7 @@ interface ToggleSwitchProps {
   onChange: (checked: boolean) => void;
   label: string;
   id?: string;
+  disabled?: boolean;
 }
 
 export const ToggleSwitch: React.FC<ToggleSwitchProps> = ({
@@ -13,6 +14,7 @@ export const ToggleSwitch: React.FC<ToggleSwitchProps> = ({
   onChange,
   label,
   id,
+  disabled = false,
 }) => {
   return (
     <div className="toggle-container">
@@ -21,6 +23,7 @@ export const ToggleSwitch: React.FC<ToggleSwitchProps> = ({
           type="checkbox"
           id={id}
           checked={checked}
+          disabled={disabled}
           onChange={(e) => onChange(e.target.checked)}
         />
         <span className="slider round"></span>

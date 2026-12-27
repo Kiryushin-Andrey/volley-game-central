@@ -132,7 +132,7 @@ describe('evaluateRegistrationEligibility (positions cases via policy)', () => {
 describe('spot offer policy', () => {
   const gameAt = new Date('2026-06-20T18:00:00Z');
 
-  it('rejects create before deadline and when not on roster', () => {
+  it('rejects create before deadline and when not confirmed', () => {
     const game = {
       dateTime: gameAt,
       unregisterDeadlineHours: 24,
@@ -161,7 +161,7 @@ describe('spot offer policy', () => {
       index: 8,
     });
     assert.equal(waitlist.ok, false);
-    if (!waitlist.ok) assert.equal(waitlist.code, 'not_roster');
+    if (!waitlist.ok) assert.equal(waitlist.code, 'not_confirmed');
   });
 
   it('defaults invite spacing to 20 minutes and honors env override', () => {
