@@ -2,8 +2,11 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   assignPlayerLevelViaApi,
   assignmentDayOptionForDate,
+  attachScreenshot,
   cleanupE2eData,
   createDevUserViaApi,
+  createRosterViaUi,
+  listRosterGames,
   createGameViaUi,
   daysFromNow,
   devLogin,
@@ -77,16 +80,18 @@ test.describe('player levels admin scenarios', () => {
     const globalAdmin = await createDevUserViaApi(request, testInfo, 'Levels GA', true);
     const assignedAdmin = await createDevUserViaApi(request, testInfo, 'Levels Assigned');
     await devLoginAs(page, globalAdmin);
-    await page.goto('/players');
-    await page.getByRole('link', { name: 'Game administrators' }).click();
-    await page.getByRole('button', { name: 'Add Assignment' }).click();
-    await page.getByLabel('Day of Week').selectOption('6');
-    await page.getByPlaceholder('Search for a user...').fill(assignedAdmin.displayName);
-    await page.getByText(assignedAdmin.displayName, { exact: true }).click();
-    await page.getByRole('button', { name: 'Create' }).click();
+    await createRosterViaUi(page, testInfo, {
+      dayOfWeek: 6,
+      timeOfDay: '20:00',
+      startDate: '2030-01-13',
+      endDate: '2030-01-13',
+      title: e2eTitle(testInfo, 'Levels Assigned Roster'),
+      administrators: [assignedAdmin],
+    });
 
     await switchToUser(page, assignedAdmin);
     await expect(page.getByTitle('Players')).toHaveCount(0);
+    await attachScreenshot(page, testInfo, '004-assigned-admin-home-no-players');
   });
 
   test('E2E-LEVELS-005 TC-only user opens player levels and assigns level via dialog', async ({ page, request }, testInfo) => {
@@ -223,20 +228,17 @@ test.describe('player levels admin scenarios', () => {
     const assignedAdmin = await createDevUserViaApi(request, testInfo, 'Levels Assign Dialog AA');
     const player = await createDevUserViaApi(request, testInfo, 'Levels Assign Dialog Player');
     const gameDate = nextWeekday(0);
+    const gameIso = `${gameDate.getFullYear()}-${String(gameDate.getMonth() + 1).padStart(2, '0')}-${String(gameDate.getDate()).padStart(2, '0')}`;
     await devLoginAs(page, globalAdmin);
-    await page.goto('/players');
-    await page.getByRole('link', { name: 'Game administrators' }).click();
-    await page.getByRole('button', { name: 'Add Assignment' }).click();
-    await page.getByLabel('Day of Week').selectOption(assignmentDayOptionForDate(gameDate));
-    await page.getByPlaceholder('Search for a user...').fill(assignedAdmin.displayName);
-    await page.getByText(assignedAdmin.displayName, { exact: true }).click();
-    await page.getByRole('button', { name: 'Create' }).click();
-
-    await switchToUser(page, assignedAdmin);
-    const game = await createGameViaUi(page, {
-      title: e2eTitle(testInfo, 'Assign Dialog Game'),
-      dateTime: gameDate,
+    const { id: rosterId } = await createRosterViaUi(page, testInfo, {
+      dayOfWeek: gameDate.getDay() === 0 ? 6 : gameDate.getDay() - 1,
+      timeOfDay: '18:00',
+      startDate: gameIso,
+      endDate: gameIso,
+      title: e2eTitle(testInfo, 'Assign Dialog Roster'),
+      administrators: [assignedAdmin],
     });
+    const [game] = await listRosterGames(rosterId);
     await registerForGameViaUi(page, player, game.id);
     await switchToUser(page, assignedAdmin);
     await page.goto(`/game/${game.id}`);
@@ -250,5 +252,6 @@ test.describe('player levels admin scenarios', () => {
     await expect(dialog.getByRole('heading', { name: 'Player details' })).toBeVisible();
     await expect(dialog.getByText('Player level')).toHaveCount(0);
     await expect(dialog.getByText('Unassigned')).toHaveCount(0);
+    await attachScreenshot(page, testInfo, '011-assigned-admin-player-dialog-no-levels');
   });
 });

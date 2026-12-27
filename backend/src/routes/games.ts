@@ -179,7 +179,7 @@ router.delete('/:gameId/register', async (req, res) => {
       );
     }
 
-    if (result.removedWasOnRoster) {
+    if (result.removedWasConfirmed) {
       if (result.promoted) {
         const promotedUser = await getUserById(result.promoted.userId);
         if (promotedUser) {
@@ -466,34 +466,17 @@ router.get('/', async (req, res) => {
           .orderBy(desc(games.dateTime));
       }
 
-      // For non-admin users, filter games based on their administrator assignments
+      // For non-admin users, filter past games to those of rosters they administer
       if (!isAdmin && userId) {
-        // Get user's administrator assignments
         const userAssignments = await db
-          .select()
+          .select({ rosterId: gameAdministrators.rosterId })
           .from(gameAdministrators)
           .where(eq(gameAdministrators.userId, userId));
 
-        if (userAssignments.length > 0) {
-          // Filter games to only show those matching user's assignments
-          filteredGames = filteredGames.filter((game) => {
-            const gameDate = new Date(game.dateTime);
-            // Get day of week (0=Monday, 6=Sunday)
-            // JavaScript: 0=Sunday, 1=Monday, ..., 6=Saturday
-            let dayOfWeek = gameDate.getDay();
-            dayOfWeek = dayOfWeek === 0 ? 6 : dayOfWeek - 1; // Convert to Monday=0 format
-
-            return userAssignments.some(
-              (assignment) =>
-                assignment.dayOfWeek === dayOfWeek &&
-                assignment.withPositions ===
-                  isPositionsGame(asGameFormat(game.gameFormat))
-            );
-          });
-        } else {
-          // User has no assignments, return empty array for past games
-          filteredGames = [];
-        }
+        const administeredRosterIds = userAssignments.map((a) => a.rosterId);
+        filteredGames = administeredRosterIds.length > 0
+          ? filteredGames.filter((game) => game.rosterId != null && administeredRosterIds.includes(game.rosterId))
+          : [];
       }
     } else {
       // For upcoming games: game date is on or after now

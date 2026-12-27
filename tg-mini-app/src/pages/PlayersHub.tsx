@@ -28,8 +28,8 @@ const PlayersHub: React.FC = () => {
         <h1>Players</h1>
       </div>
       <nav className="players-hub-links" aria-label="Players administration">
-        <Link to="/game-administrators" className="players-hub-link">
-          Game administrators
+        <Link to="/rosters" className="players-hub-link">
+          Rosters
         </Link>
         <Link to="/player-levels" className="players-hub-link">
           Player levels

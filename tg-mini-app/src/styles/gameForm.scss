@@ -61,6 +61,15 @@
         opacity: 0.9;
       }
     }
+
+    .delete-button {
+      background-color: #e05252;
+      color: #fff;
+
+      &:hover:not(:disabled) {
+        background-color: #d32f2f;
+      }
+    }
   }
 }
 
@@ -196,3 +205,38 @@
   }
 }
 
+
+.roster-linked-note {
+  padding: 12px 16px;
+  margin-bottom: 20px;
+  background: var(--tg-theme-secondary-bg-color, #f8f9fa);
+  border: 1px solid var(--tg-theme-hint-color, #e1e8ed);
+  border-radius: 8px;
+  color: var(--tg-theme-text-color);
+  font-size: 14px;
+  line-height: 1.4;
+
+  // Link-styled action inside the note, not a boxed button.
+  .roster-linked-detach {
+    display: block;
+    margin-top: 8px;
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    color: var(--tg-theme-link-color, #2481cc);
+    text-decoration: none;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+    }
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      text-decoration: none;
+    }
+  }
+}

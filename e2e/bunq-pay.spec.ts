@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import {
   addParticipantViaUi,
+  attachScreenshot,
   assignmentDayOptionForDate,
   BUNQ_E2E_PASSWORD,
   cleanupE2eData,
@@ -19,22 +20,10 @@ import {
   submitSendPaymentRequestsPassword,
   switchToUser,
   waitForBackend,
+  createRosterViaUi,
+  listRosterGames,
+  nextWeekday,
 } from './support/fixtures';
-
-async function createAssignmentForDate(
-  page: import('@playwright/test').Page,
-  assigneeDisplayName: string,
-  gameDate: Date
-) {
-  await page.goto('/game-administrators');
-  await expect(page.getByRole('heading', { name: 'Game Administrators' })).toBeVisible();
-  await page.getByRole('button', { name: 'Add Assignment' }).click();
-  await page.getByLabel('Day of Week').selectOption(assignmentDayOptionForDate(gameDate));
-  await page.getByRole('checkbox', { name: /5-1 positions game/i }).uncheck();
-  await page.getByPlaceholder('Search for a user...').fill(assigneeDisplayName);
-  await page.getByText(assigneeDisplayName, { exact: true }).click();
-  await page.getByRole('button', { name: 'Create' }).click();
-}
 
 test.describe('Bunq payment request scenarios', () => {
   test.beforeEach(async ({ request }) => {
@@ -67,7 +56,7 @@ test.describe('Bunq payment request scenarios', () => {
     await expect(page.getByTitle('Send payment requests to unpaid players')).toHaveCount(0);
   });
 
-  test('E2E-BUNQ-PAY-002 send payment requests locks roster and shows collector', async ({ page, request }, testInfo) => {
+  test('E2E-BUNQ-PAY-002 send payment requests locks confirmed players and shows collector', async ({ page, request }, testInfo) => {
     const admin = await createDevUserViaApi(request, testInfo, 'Pay Send Admin', true);
     const participantA = await createDevUserViaApi(request, testInfo, 'Pay Send A');
     const participantB = await createDevUserViaApi(request, testInfo, 'Pay Send B');
@@ -148,28 +137,46 @@ test.describe('Bunq payment request scenarios', () => {
     const assignedAdmin = await createDevUserViaApi(request, testInfo, 'Pay Assigned Admin');
     const participant = await createDevUserViaApi(request, testInfo, 'Pay Assigned Participant');
 
+    // Sync only generates future games, so use the next occurrence and mark
+    // it readonly (still editable for roster-linked games) to allow payment
+    // requests for an upcoming game.
+    const futureDate = nextWeekday(1, 1, 18); // next Monday 18:00
+    const iso = `${futureDate.getFullYear()}-${String(futureDate.getMonth() + 1).padStart(2, '0')}-${String(futureDate.getDate()).padStart(2, '0')}`;
     await devLoginAs(page, globalAdmin);
-    const pastGameDate = daysFromNow(-3);
-    await createAssignmentForDate(page, assignedAdmin.displayName, pastGameDate);
-    await enableBunqIntegrationForUserViaUi(page, assignedAdmin.id);
-
-    const game = await createGameViaUi(page, {
-      title: e2eTitle(testInfo, 'Pay Assigned Game'),
-      dateTime: pastGameDate,
+    const { id: rosterId } = await createRosterViaUi(page, testInfo, {
+      dayOfWeek: 0,
+      timeOfDay: '18:00',
+      startDate: iso,
+      endDate: iso,
+      title: e2eTitle(testInfo, 'Pay Assigned Roster'),
+      administrators: [assignedAdmin],
     });
+    const [game] = await listRosterGames(rosterId);
+    await enableBunqIntegrationForUserViaUi(page, assignedAdmin.id);
+    await page.goto(`/game/${game.id}/edit`);
+    await page.locator('label[for="readonly"]').click();
+    await page.getByRole('button', { name: 'Save Changes' }).click();
+    await expect(page).toHaveURL(new RegExp(`/game/${game.id}`));
     await page.goto(`/game/${game.id}`);
     await addParticipantViaUi(page, participant.displayName);
 
     await switchToUser(page, assignedAdmin);
     await page.goto(`/game/${game.id}`);
-    await sendPaymentRequestsViaUi(page);
-    await expect(page.getByText('Payments collected by')).toBeVisible();
+    await expect(page.getByTitle('Send payment requests to unpaid players')).toBeVisible();
+    await attachScreenshot(page, testInfo, '005-assigned-admin-game-before-send');
+    // Upcoming (readonly) games do not show the collector line, so use the
+    // lower-level helpers instead of sendPaymentRequestsViaUi.
+    await submitSendPaymentRequestsPassword(page, BUNQ_E2E_PASSWORD);
+    await dismissPaymentRequestsSentDialog(page);
+    await expect(page.getByText('Unpaid')).toBeVisible();
+    await attachScreenshot(page, testInfo, '005-assigned-admin-after-send');
 
     await switchToUser(page, participant);
     await page.goto(`/game/${game.id}`);
     await expect(page.getByTitle('Send payment requests to unpaid players')).toHaveCount(0);
     await expect(page.getByTitle('Check payment status for this game')).toHaveCount(0);
     await expect(page.getByTitle('Edit Game Settings')).toHaveCount(0);
+    await attachScreenshot(page, testInfo, '005-participant-no-payment-controls');
   });
 
   test('E2E-BUNQ-PAY-006 readonly past game supports send payment requests', async ({ page, request }, testInfo) => {

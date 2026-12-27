@@ -1,4 +1,4 @@
-📊 **Latest E2E report (main):** [https://kiryushin-andrey.github.io/volley-game-central/](https://kiryushin-andrey.github.io/volley-game-central/)
+[![E2E](https://github.com/Kiryushin-Andrey/volley-game-central/actions/workflows/e2e.yml/badge.svg)](https://kiryushin-andrey.github.io/volley-game-central/)
 
 # Volley Game Central
 

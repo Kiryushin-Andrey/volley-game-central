@@ -1,0 +1,116 @@
+.rosters {
+  padding: 16px;
+  max-width: 100%;
+  margin: 0 auto;
+  color: var(--tg-theme-text-color);
+  background-color: var(--tg-theme-bg-color);
+  min-height: 100vh;
+  box-sizing: border-box;
+}
+
+.rosters-header {
+  margin-bottom: 24px;
+  text-align: center;
+
+  h1 {
+    font-size: 24px;
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+}
+
+.rosters-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+// Mirrors .game-card in GamesList.scss, without the player counters:
+// white background, shadow, and a thick left border encoding game type.
+.roster-card {
+  background: var(--tg-theme-bg-color);
+  border: 1px solid #e1e8ed;
+  border-radius: 12px;
+  padding: 16px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  position: relative;
+  overflow: hidden;
+  border-left-width: 4px;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  }
+
+  &:active {
+    transform: translateY(0);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--tg-theme-link-color, #2481cc);
+    outline-offset: 2px;
+  }
+
+  &.with-positions {
+    border-left-color: #ffc107; // Yellow for games with positions
+  }
+
+  &.without-positions {
+    border-left-color: #4caf50; // Green for games without positions
+  }
+}
+
+.roster-card-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.roster-weekday-time {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--tg-theme-text-color);
+}
+
+.roster-location {
+  a {
+    display: inline-block;
+    align-items: center;
+    gap: 4px;
+    font-size: 14px;
+    color: var(--tg-theme-link-color, #007bff);
+    text-decoration: none;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background-color: rgba(0, 123, 255, 0.1);
+    transition: all 0.2s ease;
+    max-width: 100%;
+    white-space: normal;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+
+    &:hover {
+      background-color: rgba(0, 123, 255, 0.2);
+      transform: translateY(-1px);
+    }
+
+    &:active {
+      transform: translateY(0);
+    }
+  }
+}
+
+.empty-state {
+  text-align: center;
+  padding: 40px 16px;
+  color: var(--tg-theme-hint-color);
+}
+
+.actions {
+  display: flex;
+  justify-content: center;
+}

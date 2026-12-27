@@ -60,15 +60,15 @@ export function findRegistrationIndex(
 }
 
 /**
- * After a roster (non-waitlist) removal, the registration that slides into the
- * last roster slot is promoted. Ordered list must already exclude the removed row.
+ * After a confirmed-player (non-waitlist) removal, the registration that slides into the
+ * last confirmed slot is promoted. Ordered list must already exclude the removed row.
  */
 function promotionOnUnregister(
   orderedAfterRemoval: ReadonlyArray<OrderedRegistration>,
   maxPlayers: number,
-  removedWasOnRoster: boolean,
+  removedWasConfirmed: boolean,
 ): OrderedRegistration | null {
-  if (!removedWasOnRoster) {
+  if (!removedWasConfirmed) {
     return null;
   }
   if (orderedAfterRemoval.length < maxPlayers) {
@@ -180,7 +180,7 @@ export type RemoveRegistrationInput = {
 export type RemoveRegistrationResult =
   | {
       ok: true;
-      removedWasOnRoster: boolean;
+      removedWasConfirmed: boolean;
       promoted: OrderedRegistration | null;
       registrationDetails: RegistrationRow | null;
     }
@@ -280,7 +280,7 @@ export async function placeRegistration(
     };
   }
 
-  // Offered spots must be claimed before anyone joins roster or waitlist
+  // Offered spots must be claimed before anyone joins as confirmed or waitlist
   if (await gameHasOpenSpotOffer(game.id)) {
     return {
       ok: false,
@@ -369,9 +369,9 @@ export async function removeRegistration(
     };
   }
 
-  const removedWasOnRoster = !isWaitlistAtIndex(targetIndex, game.maxPlayers);
+  const removedWasConfirmed = !isWaitlistAtIndex(targetIndex, game.maxPlayers);
 
-  if (removedWasOnRoster) {
+  if (removedWasConfirmed) {
     const gameDateTime = new Date(game.dateTime);
     const deadlineHours = game.unregisterDeadlineHours || 5;
     const deadlineBeforeGame = new Date(gameDateTime);
@@ -407,12 +407,12 @@ export async function removeRegistration(
   const promoted = promotionOnUnregister(
     updated,
     game.maxPlayers,
-    removedWasOnRoster,
+    removedWasConfirmed,
   );
 
   return {
     ok: true,
-    removedWasOnRoster,
+    removedWasConfirmed,
     promoted,
     registrationDetails,
   };
@@ -428,7 +428,7 @@ export function mapRegistrationsWithWaitlist<T extends OrderedRegistration>(
   }));
 }
 
-/** Registrations that move from waitlist onto the roster when capacity increases. */
+/** Registrations that move from waitlist onto the confirmed players when capacity increases. */
 export function capacityPromotions<T extends OrderedRegistration>(
   ordered: ReadonlyArray<T>,
   originalMaxPlayers: number,

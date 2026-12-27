@@ -10,6 +10,7 @@ interface Props {
   canDelete: boolean;
   onDelete: () => void;
   onEdit: () => void;
+  showEditButton: boolean;
   canSendPaymentRequests: boolean;
   onSendPaymentRequests: () => void;
   isSendingPaymentRequests: boolean;
@@ -26,6 +27,7 @@ export const AdminActions: React.FC<Props> = ({
   canDelete,
   onDelete,
   onEdit,
+  showEditButton,
   canSendPaymentRequests,
   onSendPaymentRequests,
   isSendingPaymentRequests,
@@ -48,9 +50,11 @@ export const AdminActions: React.FC<Props> = ({
         </button>
       )}
 
-      <button className="edit-game-button" onClick={onEdit} title="Edit Game Settings">
-        <FaCog />
-      </button>
+      {showEditButton && (
+        <button className="edit-game-button" onClick={onEdit} title="Edit Game Settings">
+          <FaCog />
+        </button>
+      )}
 
       {canDelete && (
         <button className="delete-game-button" onClick={onDelete} title="Delete Game" disabled={isActionLoading}>

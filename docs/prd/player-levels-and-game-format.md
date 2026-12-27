@@ -7,21 +7,21 @@
 
 ## Problem Statement
 
-The club runs **positions games** (games with assigned positions) alongside **recreational games** and **priority players games** (early registration windows without positions). There is no structured way to restrict who can self-register for positions games by skill tier, while keeping that information invisible to regular players. Operators also need a phased rollout: assign levels first, turn enforcement on later.
+The club runs **positions games** (games with assigned positions) alongside **recreational games**. There is no structured way to restrict who can self-register for positions games by skill tier, while keeping that information invisible to regular players. Operators also need a phased rollout: assign levels first, turn enforcement on later.
 
 Player levels are today manageable only by **global administrators**. The **Technical Committee** needs to assign and review tiers without full club-admin access. **Assigned game administrators** must not see or change levels unless they are also TC members or global admins.
 
-Separately, game creation uses two independent booleans (`withPositions`, `withPriorityPlayers`) that are confusing and allow meaningless combinations. The domain model should express three mutually exclusive **game formats**.
+Game creation uses a single **game format** field with two mutually exclusive values: **recreational** and **positions**.
 
 ## Solution
 
 Introduce **player levels** (`beginner`, `intermediate`, `advanced`, or unassigned) managed by **global administrators** and **Technical Committee members** (`is_tc` on the user record; set manually in the database). Record **who last set each player’s level** (setter display name only in the UI). Provide a **player levels page** with name and level filters, plus **player info dialog** behavior driven by the viewer’s role.
 
-**Global administrators** retain full admin capabilities and inherit all TC level capabilities. **Technical Committee members** who are not global admins: toolbar **Players** goes directly to the player levels page; no **Players hub**, game administrators, or priority players routes; on **game details** they may tap participants to open a scoped dialog (read-only level outside the player levels page) without other game-admin actions.
+**Global administrators** retain full admin capabilities and inherit all TC level capabilities. **Technical Committee members** who are not global admins: toolbar **Players** goes directly to the player levels page; no **Players hub** or roster administration routes; on **game details** they may tap participants to open a scoped dialog (read-only level outside the player levels page) without other game-admin actions.
 
 Self-serve registration for **positions games** still uses server-computed `canSelfRegister` on game detail; `playerLevel` is not exposed on `/users/me` for any user.
 
-Replace the two game booleans with a single **game format** enum: `recreational`, `positions`, `priority_players`. **Global administrators** use a **Players hub** linking game administrators and player levels.
+Use a single **game format** enum: `recreational`, `positions`. **Global administrators** use a **Players hub** linking rosters and player levels.
 
 ## User Stories
 
@@ -31,10 +31,10 @@ Replace the two game booleans with a single **game format** enum: `recreational`
 2. As a club organizer, I want newcomers to have no level assigned initially, so that we do not label people before we know them.
 3. As a club organizer, I want unassigned players to have unrestricted access to positions games (when restrictions are on), so that newcomers are not blocked before evaluation.
 4. As a club organizer, I want advanced players to have unrestricted access to positions games, so that experienced players are never delayed by level rules.
-5. As a club organizer, I want intermediate players to register for positions games only from 3 days before start (roster or waitlist), so that they join after advanced players have had a fair window.
+5. As a club organizer, I want intermediate players to register for positions games only from 3 days before start (confirmed or waitlist), so that they join after advanced players have had a fair window.
 6. As a club organizer, I want intermediate players to be unable to register at all before that 3-day window (including waitlist), so that there is no early waitlist loophole.
 7. As a club organizer, I want beginners blocked from self-registering for positions games, so that inexperienced players do not fill competitive slots.
-8. As a club organizer, I want level restrictions to apply only to positions games, so that recreational and priority players games stay open to everyone (subject to their existing timing rules).
+8. As a club organizer, I want level restrictions to apply only to positions games, so that recreational games stay open to everyone (subject to their existing timing rules).
 9. As a club organizer, I want to turn all level restrictions on or off globally via deployment config, so that we can assign levels before enforcement goes live.
 10. As a club organizer, I want restrictions off by default when the env var is unset, so that deploys do not accidentally enforce levels.
 
@@ -43,15 +43,15 @@ Replace the two game booleans with a single **game format** enum: `recreational`
 11. As a player, I do not want to see my level or anyone else's level in the app, so that the tier system stays internal.
 12. As a beginner, I want the join button hidden on positions games when restrictions apply, so that I am not invited to register only to get an error.
 13. As an intermediate player, I want the join button hidden until my registration window opens, so that the UX matches “registration not open yet.”
-14. As a player already on the roster or waitlist for a positions game, I want to keep my spot if my level changes or restrictions turn on, so that I am not auto-removed.
+14. As a player already confirmed or on the waitlist for a positions game, I want to keep my spot if my level changes or restrictions turn on, so that I am not auto-removed.
 15. As a player who left a positions game while blocked by level, I want to be unable to self-serve re-join while still blocked, so that leaving does not reset the gate.
 16. As a beginner who cannot self-register, I want to be unable to register guests for that positions game, so that guests cannot bypass my block.
 17. As a player who can self-register, I want guest registration to follow existing guest rules only, so that guest flow is unchanged.
 
 ### Player levels — admin UI (global administrator)
 
-18. As a global administrator, I want the toolbar Players button to open a Players hub, so that I can choose between game administrators and player levels.
-19. As a global administrator, I want a link to game administrators from the hub, so that existing workflows still work.
+18. As a global administrator, I want the toolbar Players button to open a Players hub, so that I can choose between rosters and player levels.
+19. As a global administrator, I want a link to rosters from the hub, so that I can manage recurring game schedules.
 20. As a global administrator, I want a link to player levels from the hub, so that I can manage tiers in one place.
 21. As a global administrator, I want a list of all registered users on the player levels page, so that I can see who needs a level.
 22. As a global administrator, I want unassigned players listed first, then advanced, intermediate, beginner (alphabetical within each group), so that prioritization matches how we assign levels.
@@ -72,7 +72,7 @@ Replace the two game booleans with a single **game format** enum: `recreational`
 ### Technical Committee role
 
 36. As a technical committee member, I want my role stored as `is_tc` on my user record (set in the database by operators), so that the app can let me manage player levels without making me a global administrator.
-37. As a technical committee member who is not a global administrator, I want the toolbar Players button to open the player levels page directly, so that I am not shown the Players hub or game-administrator links I must not use.
+37. As a technical committee member who is not a global administrator, I want the toolbar Players button to open the player levels page directly, so that I am not shown the Players hub or roster administration links I must not use.
 38. As a technical committee member, I want to list, filter, and assign player levels on the player levels page, so that I can do the committee’s tier work.
 39. As a technical committee member, I want the player info dialog to show only identity, player level, and who set the level (no unpaid games, payment reminders, or block/unblock), so that I am not exposed to unrelated admin tools.
 40. As a technical committee member, I want player level editable only when the dialog is opened from the player levels page, and read-only when opened from game details or other surfaces, so that bulk assignment stays on the management page.
@@ -87,18 +87,18 @@ Replace the two game booleans with a single **game format** enum: `recreational`
 
 ### Game format
 
-46. As a global administrator creating a game, I want one select with three options (recreational / positions / priority players), so that I cannot pick invalid combinations.
+46. As a global administrator creating a game, I want one select with two options (recreational / positions), so that I cannot pick invalid combinations.
 47. As a global administrator, I want “recreational game” naming instead of “regular game,” so that language matches how we talk about sessions.
-48. As a global administrator, I want “priority players” games to mean priority registration windows without positions, so that Thursday-style priority lists apply to non-positions games.
-49. As a global administrator, I want “positions” games to be the only format with position play, so that level restrictions have a clear target.
-50. As a developer migrating data, I want legacy `withPositions=false, withPriorityPlayers=false` → `recreational`, `true/false` → `positions`, `false/true` → `priority_players`, and `true/true` → `recreational`, so that existing rows map cleanly.
+48. As a global administrator, I want “positions” games to be the only format with position play, so that level restrictions have a clear target.
+49. As a global administrator, I want game format to be required when creating or editing a game, so every game has an explicit format.
+50. As a developer, I want game format stored as a single enum, so invalid format combinations cannot be represented.
 
 ### Game format — downstream behavior
 
-51. As a player on a priority players game, I want existing 10-day / 3-day priority registration rules unchanged, so that deti-plova-style games behave as today.
-52. As a player on a recreational game, I want no level-based registration gates, so that social games stay open.
-53. As a player on a positions game, I want standard registration-open timing for advanced/unassigned unless level rules tighten it, so that intermediates get the 3-day window under restrictions.
-54. As a global administrator, I want to add any player to any game via existing admin participant flows (past or readonly, no payment requests sent), without level checks overriding those gates, so that manual exceptions stay possible.
+51. As a player on a recreational game, I want no level-based registration gates, so that social games stay open.
+52. As a player on a positions game, I want standard registration-open timing for advanced/unassigned unless level rules tighten it, so that intermediates get the 3-day window under restrictions.
+53. As a global administrator, I want to add any player to any game via existing admin participant flows (past or readonly, no payment requests sent), without level checks overriding those gates, so that manual exceptions stay possible.
+54. As a player, I want the game details to show the selected format and its registration rules consistently, so the registration behavior is predictable.
 
 ### API and consistency
 
@@ -137,10 +137,10 @@ Restrictions flag from `POSITIONS_GAME_LEVEL_RESTRICTIONS_ENABLED` (default off)
 ### Deep module: game format
 
 ```ts
-type GameFormat = 'recreational' | 'positions' | 'priority_players';
+type GameFormat = 'recreational' | 'positions';
 ```
 
-Helpers: `gameFormatFromLegacy`, `isPositionsGame`, `usesPriorityPlayerWindows`. Migration backfills and drops legacy booleans.
+Helpers: `GAME_FORMATS`, `parseGameFormat`, and `isPositionsGame`. The current game format is stored directly on each game; no boolean-to-enum migration is required.
 
 ### Backend modules to build or modify
 
@@ -156,14 +156,14 @@ Helpers: `gameFormatFromLegacy`, `isPositionsGame`, `usesPriorityPlayerWindows`.
 
 ### Frontend modules to build or modify
 
-1. **Routing / toolbar** — if `isTc && !isAdmin`, **Players** → `/player-levels`; block or redirect TC-only from `/players`, `/game-administrators`, `/priority-players`. Global admin unchanged.
+1. **Routing / toolbar** — if `isTc && !isAdmin`, **Players** → `/player-levels`; block or redirect TC-only from `/players` and `/rosters`. Global admin unchanged.
 2. **Player levels page** — allow `isTc`; name search + **level multiselect** (`PlayerLevelMultiSelect`, styled like `CategoryMultiSelect` on games home); client-side filters; list shows level pills and “Set by {name}” where applicable; row opens dialog with **editable** level.
 3. **Player info dialog** — sections by **viewer role only** (same at every entry point):
    - Global admin: full dialog including editable level only when `allowLevelEdit` (player levels page); read-only level + audit elsewhere
    - TC (not global admin): identity + level + audit only; editable only with `allowLevelEdit`
    - Assigned admin (not TC or global admin): no level section
    - Lazy load profile via `GET /player-levels/users/:userId` when dialog opens without list row data
-4. **Game details** — `canOpenPlayerInfo = isGameAdmin || isTc` for roster/waitlist taps; TC does not receive other game-admin UI flags from `isGameAdmin`.
+4. **Game details** — `canOpenPlayerInfo = isGameAdmin || isTc` for confirmed/waitlist taps; TC does not receive other game-admin UI flags from `isGameAdmin`.
 5. **Game form, game details view model, types/API client** — as in game-format slice; add `isTc` to session user type.
 
 ### API contracts (summary)
@@ -204,7 +204,7 @@ Helpers: `gameFormatFromLegacy`, `isPositionsGame`, `usesPriorityPlayerWindows`.
 - Per-game or per-day level overrides.
 - Showing levels to users who are not global administrators or TC members (including error messages that name a tier).
 - Embedding `playerLevel` on game registration / participant JSON.
-- TC access to Players hub, game administrators, or priority players admin pages.
+- TC access to Players hub or roster administration pages.
 - TC gaining game-admin actions (remove player, guests, Bunq) without a separate assignment or global admin role.
 - Admin UI for the restrictions env toggle.
 - Auto-removing players from games when level or restrictions change.

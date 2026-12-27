@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import {
   addParticipantViaUi,
+  attachScreenshot,
   cleanupE2eData,
   countRegistrations,
   createDevUserViaApi,
@@ -18,6 +19,9 @@ import {
   waitForAdminGameCreateResponse,
   waitForAdminGameUpdateResponse,
   waitForBackend,
+  createRosterViaUi,
+  listRosterGames,
+  insertRegistrationWithPaymentRequest,
 } from './support/fixtures';
 
 async function confirmDialog(page: import('@playwright/test').Page, confirm = true) {
@@ -34,34 +38,10 @@ async function removePlayerByName(page: import('@playwright/test').Page, display
 }
 
 type AdminAssignmentViaUiOptions = {
-  /** Game Administrators form value: Monday = 0 … Sunday = 6 */
+  /** Monday = 0 … Sunday = 6 */
   dayOptionValue?: string;
   withPositions?: boolean;
 };
-
-async function createAdminAssignmentViaUi(
-  page: import('@playwright/test').Page,
-  userDisplayName: string,
-  options?: AdminAssignmentViaUiOptions
-) {
-  const dayOptionValue = options?.dayOptionValue ?? '6';
-  const withPositions = options?.withPositions ?? false;
-
-  await page.goto('/game-administrators');
-  await expect(page.getByRole('heading', { name: 'Game Administrators' })).toBeVisible();
-  await page.getByRole('button', { name: 'Add Assignment' }).click();
-  await page.getByLabel('Day of Week').selectOption(dayOptionValue);
-  const positionsCheckbox = page.getByRole('checkbox', { name: /5-1 positions game/i });
-  if (withPositions) {
-    await positionsCheckbox.check();
-  } else {
-    await positionsCheckbox.uncheck();
-  }
-  await page.getByPlaceholder('Search for a user...').fill(userDisplayName);
-  await page.getByText(userDisplayName, { exact: true }).click();
-  await page.getByRole('button', { name: 'Create' }).click();
-  await expect(page.getByText(userDisplayName)).toBeVisible();
-}
 
 test.describe('game administration scenarios', () => {
   test.beforeEach(async ({ request }) => {
@@ -157,33 +137,25 @@ test.describe('game administration scenarios', () => {
     await expect(page.locator('.player-info-dialog').getByText(player.displayName)).toBeVisible();
   });
 
-  test('E2E-ADMIN-006 assigned admin can manage games for assigned day and type', async ({ page, request }, testInfo) => {
-    const globalAdmin = await createDevUserViaApi(request, testInfo, 'Assignment Creator', true);
-    const assignedAdmin = await createDevUserViaApi(request, testInfo, 'Assigned Game Admin');
-    await devLoginAs(page, globalAdmin);
-    await createAdminAssignmentViaUi(page, assignedAdmin.displayName);
-
-    await switchToUser(page, assignedAdmin);
-    const game = await createGameViaUi(page, {
-      title: e2eTitle(testInfo, 'Assigned Managed Game'),
-      dateTime: nextWeekday(0),
-    });
-    await page.goto(`/game/${game.id}`);
-
-    await expect(page.getByTitle('Edit Game Settings')).toBeVisible();
-  });
-
   test('E2E-ADMIN-007 assigned admin cannot access global-only assignment management', async ({ page, request }, testInfo) => {
     const globalAdmin = await createDevUserViaApi(request, testInfo, 'Assignment Access Creator', true);
     const assignedAdmin = await createDevUserViaApi(request, testInfo, 'Not Global Admin');
     await devLoginAs(page, globalAdmin);
-    await createAdminAssignmentViaUi(page, assignedAdmin.displayName);
+    await createRosterViaUi(page, testInfo, {
+      dayOfWeek: 0,
+      timeOfDay: '20:00',
+      startDate: '2030-01-07',
+      endDate: '2030-01-07',
+      title: e2eTitle(testInfo, 'Assignment Access Roster'),
+      administrators: [assignedAdmin],
+    });
 
     await switchToUser(page, assignedAdmin);
-    await page.goto('/game-administrators');
+    await page.goto('/rosters');
 
     await expect(page).toHaveURL('/');
-    await expect(page.getByRole('heading', { name: 'Game Administrators' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Rosters' })).toHaveCount(0);
+    await attachScreenshot(page, testInfo, '007-assigned-admin-redirected-home');
   });
 
   test('E2E-ADMIN-008 non-admin cannot use create/edit/admin-only screens by direct URL', async ({ page, request }, testInfo) => {
@@ -193,22 +165,32 @@ test.describe('game administration scenarios', () => {
     const game = await createGameViaUi(page, { title: e2eTitle(testInfo, 'Blocked Route Game') });
 
     await switchToUser(page, participant);
-    await page.goto('/game-administrators');
+    await page.goto('/rosters');
     await expect(page).toHaveURL('/');
+    await attachScreenshot(page, testInfo, '008-home-after-rosters-redirect');
 
     await page.goto('/games/new');
     await expect(page.getByRole('heading', { name: 'Create New Game' })).toBeVisible();
     await expect(page.getByText(/Admin or assigned administrator access required|Failed to fetch default date and time/)).toBeVisible();
+    await attachScreenshot(page, testInfo, '008-create-form-access-denied');
 
     await page.goto(`/game/${game.id}`);
     await expect(page.getByTitle('Edit Game Settings')).toHaveCount(0);
+    await attachScreenshot(page, testInfo, '008-game-details-no-admin-controls');
   });
 
-  test('E2E-ADMIN-009 assigned admin receives error when creating a game on an unauthorized weekday', async ({ page, request }, testInfo) => {
+  test('E2E-ADMIN-009 assigned admin cannot create games manually', async ({ page, request }, testInfo) => {
     const globalAdmin = await createDevUserViaApi(request, testInfo, 'Wrong Create Global', true);
     const assigned = await createDevUserViaApi(request, testInfo, 'Wrong Create Assigned');
     await devLoginAs(page, globalAdmin);
-    await createAdminAssignmentViaUi(page, assigned.displayName, { dayOptionValue: '0', withPositions: false });
+    await createRosterViaUi(page, testInfo, {
+      dayOfWeek: 0,
+      timeOfDay: '20:00',
+      startDate: '2030-01-07',
+      endDate: '2030-01-07',
+      title: e2eTitle(testInfo, 'Wrong Create Roster'),
+      administrators: [assigned],
+    });
 
     await switchToUser(page, assigned);
     await page.goto('/games/new');
@@ -223,20 +205,29 @@ test.describe('game administration scenarios', () => {
     await page.locator('#locationName').fill('E2E Wrong Day Hall');
     await page.locator('#locationLink').fill('https://maps.example/e2e-wrong-day');
     await page.locator('#title').fill(e2eTitle(testInfo, 'Wrong Weekday'));
+    await attachScreenshot(page, testInfo, '009-create-form-filled');
 
     const createPromise = waitForAdminGameCreateResponse(page);
     await page.getByRole('button', { name: 'Create Game' }).click();
     const response = await createPromise;
     expect(response.status()).toBe(403);
 
-    await expect(page.locator('.error-message')).toContainText('not authorized to create games for this day and type');
+    await expect(page.locator('.error-message')).toContainText('Only global administrators can create games manually');
+    await attachScreenshot(page, testInfo, '009-create-form-403-error');
   });
 
-  test('E2E-ADMIN-010 assigned admin cannot save edits to a game outside their assignment', async ({ page, request }, testInfo) => {
+  test('E2E-ADMIN-010 assigned admin is redirected away from game settings', async ({ page, request }, testInfo) => {
     const globalAdmin = await createDevUserViaApi(request, testInfo, 'Wrong Edit Global', true);
     const assigned = await createDevUserViaApi(request, testInfo, 'Wrong Edit Assigned');
     await devLoginAs(page, globalAdmin);
-    await createAdminAssignmentViaUi(page, assigned.displayName, { dayOptionValue: '0', withPositions: false });
+    await createRosterViaUi(page, testInfo, {
+      dayOfWeek: 0,
+      timeOfDay: '20:00',
+      startDate: '2030-01-07',
+      endDate: '2030-01-07',
+      title: e2eTitle(testInfo, 'Wrong Edit Roster'),
+      administrators: [assigned],
+    });
     const game = await createGameViaUi(page, {
       title: e2eTitle(testInfo, 'Tuesday Outside Assignment'),
       dateTime: nextWeekday(2),
@@ -245,17 +236,9 @@ test.describe('game administration scenarios', () => {
 
     await switchToUser(page, assigned);
     await page.goto(`/game/${game.id}/edit`);
-    await expect(page.getByRole('heading', { name: 'Edit Game Settings' })).toBeVisible();
-
-    const newTitle = e2eTitle(testInfo, 'Should Not Persist');
-    await page.locator('#title').fill(newTitle);
-
-    const updatePromise = waitForAdminGameUpdateResponse(page, game.id);
-    await page.getByRole('button', { name: 'Save Changes' }).click();
-    const updateResponse = await updatePromise;
-    expect(updateResponse.status()).toBe(403);
-
-    await expect(page.locator('.error-message')).toContainText('not authorized to manage this game');
+    await expect(page).toHaveURL(new RegExp(`/game/${game.id}$`));
+    await expect(page.getByRole('heading', { name: 'Edit Game Settings' })).toHaveCount(0);
+    await attachScreenshot(page, testInfo, '010-assigned-admin-redirected-game-details');
   });
 });
 
@@ -267,13 +250,13 @@ test.describe('game administration after payment requests', () => {
   });
 
   test('E2E-ADMIN-011 add participant before payment requests; locked after send', async ({ page, request }, testInfo) => {
-    const admin = await createDevUserViaApi(request, testInfo, 'Roster Lock Admin', true);
-    const participantA = await createDevUserViaApi(request, testInfo, 'Roster Lock A');
-    const participantB = await createDevUserViaApi(request, testInfo, 'Roster Lock B');
+    const admin = await createDevUserViaApi(request, testInfo, 'Confirmed Lock Admin', true);
+    const participantA = await createDevUserViaApi(request, testInfo, 'Confirmed Lock A');
+    const participantB = await createDevUserViaApi(request, testInfo, 'Confirmed Lock B');
 
     await devLoginAs(page, admin);
     const game = await createGameViaUi(page, {
-      title: e2eTitle(testInfo, 'Roster Lock Add'),
+      title: e2eTitle(testInfo, 'Confirmed Lock Add'),
       dateTime: daysFromNow(2),
     });
 

@@ -1,4 +1,4 @@
-import { pgTable, serial, varchar, timestamp, boolean, integer, text, uuid, unique, bigint, index, uniqueIndex } from 'drizzle-orm/pg-core';
+import { pgTable, serial, varchar, timestamp, boolean, integer, text, uuid, unique, bigint, index, uniqueIndex, date } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
 export const users = pgTable('users', {
@@ -33,10 +33,48 @@ export const games = pgTable('games', {
   locationLink: varchar('location_link', { length: 1000 }),
   tag: varchar('tag', { length: 50 }),
   title: varchar('title', { length: 255 }),
+  rosterId: integer('roster_id').references(() => rosters.id, { onDelete: 'set null' }),
   createdAt: timestamp('created_at').defaultNow(),
   createdById: serial('created_by_id').references(() => users.id),
   collectorUserId: integer('collector_user_id').references(() => users.id),
+}, (table) => ({
+  // Sync lookup: all games of a roster, ordered by start time.
+  rosterDateTimeIdx: index('games_roster_id_date_time_idx')
+    .on(table.rosterId, table.dateTime)
+    .where(sql`${table.rosterId} IS NOT NULL`),
+}));
+
+/**
+ * Recurring schedule template that generates and synchronizes future games.
+ * time_of_day is stored as entered: Amsterdam wall-clock HH:mm (club timezone,
+ * Europe/Amsterdam). Generation converts it to a UTC instant.
+ */
+export const rosters = pgTable('rosters', {
+  id: serial('id').primaryKey(),
+  dayOfWeek: integer('day_of_week').notNull(), // 0 = Monday, 1 = Tuesday, ..., 6 = Sunday
+  timeOfDay: varchar('time_of_day', { length: 5 }).notNull(), // 'HH:mm' Amsterdam wall clock, as entered
+  startDate: date('start_date').notNull(), // inclusive
+  endDate: date('end_date').notNull(), // inclusive
+  gameFormat: varchar('game_format', { length: 32 }).notNull().default('recreational'),
+  maxPlayers: integer('max_players').notNull(),
+  unregisterDeadlineHours: integer('unregister_deadline_hours').notNull().default(5),
+  paymentAmount: integer('payment_amount').notNull(), // cents
+  pricingMode: varchar('pricing_mode', { length: 20 }).notNull().default('per_participant'), // 'per_participant' or 'total_cost'
+  locationName: varchar('location_name', { length: 255 }),
+  locationLink: varchar('location_link', { length: 1000 }),
+  title: varchar('title', { length: 255 }),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+  createdById: integer('created_by_id').notNull().references(() => users.id),
 });
+
+export const rosterExceptionDates = pgTable('roster_exception_dates', {
+  id: serial('id').primaryKey(),
+  rosterId: integer('roster_id').notNull().references(() => rosters.id, { onDelete: 'cascade' }),
+  exceptionDate: date('exception_date').notNull(),
+}, (table) => ({
+  uniqueRosterDate: unique().on(table.rosterId, table.exceptionDate),
+}));
 
 export const gameRegistrations = pgTable('game_registrations', {
   id: serial('id').primaryKey(),
@@ -111,19 +149,19 @@ export const authSessions = pgTable('auth_sessions', {
   createdAt: timestamp('created_at').defaultNow(),
 });
 
-// Game administrators assigned per day of week and 5-1 mark
+// Game administrators assigned per roster (a roster may have multiple).
+// Recreated in migration 0037: old weekday/format assignments are discarded.
 export const gameAdministrators = pgTable('game_administrators', {
   id: serial('id').primaryKey(),
-  dayOfWeek: integer('day_of_week').notNull(), // 0 = Monday, 1 = Tuesday, ..., 6 = Sunday
-  withPositions: boolean('with_positions').notNull().default(false), // true for 5-1 games, false for regular games
+  rosterId: integer('roster_id').notNull().references(() => rosters.id, { onDelete: 'cascade' }),
   userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   createdAt: timestamp('created_at').defaultNow(),
 }, (table) => ({
-  uniqueDayPosition: unique().on(table.dayOfWeek, table.withPositions),
+  uniqueRosterUser: unique().on(table.rosterId, table.userId),
 }));
 
 /**
- * Post-deadline roster spot transfer offers.
+ * Post-deadline confirmed-player spot transfer offers.
  * Row existence = offer still relevant. Open = fulfilled_by_user_id IS NULL.
  * Cancel deletes the row (after Telegram cleanup). Fulfill sets fulfilled_by_user_id.
  */

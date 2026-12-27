@@ -267,7 +267,7 @@ describe('spot offer service', { concurrency: false }, () => {
       .filter((message) => message.includes('Telegram DM to tg-walk-host '));
     assert.equal(ownerMessages.length, 1);
     assert.match(ownerMessages[0], /Another player took your spot/);
-    assert.match(ownerMessages[0], /You're off the roster/);
+    assert.match(ownerMessages[0], /You're out of the game/);
   });
 
   it("texts the owner when a guest's public spot is taken and the owner has only a phone number", async (t) => {
@@ -290,7 +290,7 @@ describe('spot offer service', { concurrency: false }, () => {
       .filter((message) => message.includes('SMS to +15555550123:'));
     assert.equal(ownerMessages.length, 1);
     assert.match(ownerMessages[0], /Another player took your guest's spot/);
-    assert.match(ownerMessages[0], /Your guest is off the roster/);
+    assert.match(ownerMessages[0], /Your guest is out of the game/);
   });
 
   it('rejects accept when level restrictions block self-registration', async (t) => {
@@ -320,12 +320,12 @@ describe('spot offer service', { concurrency: false }, () => {
     if (!blocked.ok) assert.equal(blocked.code, 'ineligible');
   });
 
-  it('rejects self-accept and already-on-roster accept', async () => {
+  it('rejects self-accept and already-confirmed accept', async () => {
     const host = await createUser('Self Host', 'tg-self-host');
-    const rosterMate = await createUser('Roster Mate', 'tg-mate');
+    const confirmedMate = await createUser('Confirmed Mate', 'tg-mate');
     const game = await createGame(host.id, 2);
     await seedRegistration(game.id, host.id, new Date('2026-06-01T10:00:00Z'));
-    await seedRegistration(game.id, rosterMate.id, new Date('2026-06-01T11:00:00Z'));
+    await seedRegistration(game.id, confirmedMate.id, new Date('2026-06-01T11:00:00Z'));
 
     const created = await createSpotOffer({
       game,
@@ -347,11 +347,11 @@ describe('spot offer service', { concurrency: false }, () => {
     const mate = await acceptSpotOffer({
       game,
       offerId: created.offer.id,
-      acceptorUserId: rosterMate.id,
+      acceptorUserId: confirmedMate.id,
       now: AFTER_DEADLINE,
     });
     assert.equal(mate.ok, false);
-    if (!mate.ok) assert.equal(mate.code, 'already_roster');
+    if (!mate.ok) assert.equal(mate.code, 'already_confirmed');
   });
 
   it('rejects second open offer on same registration via unique constraint', async () => {

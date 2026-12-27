@@ -1,0 +1,93 @@
+.roster-form-container {
+  padding: 16px;
+  max-width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+
+  h1 {
+    text-align: center;
+    margin-bottom: 24px;
+  }
+}
+
+.form-group .datepicker-input {
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--tg-theme-hint-color, #ccc);
+  border-radius: 8px;
+  background-color: var(--tg-theme-bg-color, #fff);
+  color: var(--tg-theme-text-color, #000);
+  font-size: 1rem;
+
+  &:focus {
+    outline: none;
+    border-color: var(--tg-theme-button-color, #50a8eb);
+    box-shadow: 0 0 0 2px rgba(80, 168, 235, 0.2);
+  }
+}
+
+.exception-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+
+  .datepicker-input {
+    flex: 1;
+  }
+}
+
+.exception-list {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.exception-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  background: var(--tg-theme-secondary-bg-color, #f8f9fa);
+  border-radius: 8px;
+
+  button {
+    background: none;
+    border: none;
+    font-size: 18px;
+    cursor: pointer;
+    color: var(--tg-theme-text-color);
+  }
+}
+
+.administrator-list {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.administrator-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--tg-theme-secondary-bg-color, #f8f9fa);
+  border-radius: 8px;
+
+  .administrator-name {
+    flex: 1;
+  }
+
+  button {
+    background: none;
+    border: none;
+    font-size: 18px;
+    cursor: pointer;
+    color: var(--tg-theme-text-color);
+  }
+}
