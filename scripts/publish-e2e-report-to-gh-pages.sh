@@ -78,7 +78,8 @@ else
   git -C "$WORKTREE" rm -rf . 2>/dev/null || true
 fi
 
-find "$WORKTREE" -mindepth 1 -maxdepth 1 ! -name '.git' -exec rm -rf {} +
+# Wipe the root report only; keep pr/<number>/ reports published by CI.
+find "$WORKTREE" -mindepth 1 -maxdepth 1 ! -name '.git' ! -name 'pr' -exec rm -rf {} +
 cp -a "$REPORT_DIR"/. "$WORKTREE"/
 
 PUBLISHED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"

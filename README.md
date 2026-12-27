@@ -1,3 +1,5 @@
+📊 **Latest E2E report (main):** [https://kiryushin-andrey.github.io/volley-game-central/](https://kiryushin-andrey.github.io/volley-game-central/)
+
 # Volley Game Central
 
 A Telegram Mini App for organizing volleyball games with integrated payment processing via Bunq.
