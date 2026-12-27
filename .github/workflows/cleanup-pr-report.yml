@@ -1,0 +1,25 @@
+name: Cleanup PR E2E report
+
+# Remove a PR's GitHub Pages report (pr/<number>/) once the PR closes or
+# merges, so gh-pages does not accumulate one ~9 MB report per PR forever.
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gh-pages-pr-report
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Remove PR report from GitHub Pages
+        run: bash scripts/publish-pr-report-to-pages.sh remove "${{ github.event.pull_request.number }}"

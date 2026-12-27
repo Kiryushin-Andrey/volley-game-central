@@ -10,8 +10,9 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
   actions: write
+  pull-requests: write
 
 jobs:
   e2e:
@@ -47,6 +48,43 @@ jobs:
 
       - name: Run integration tests
         run: npm run test:e2e
+
+      # Publish the full interactive report (index.html + data/ screenshots)
+      # to GitHub Pages under pr/<number>/ — a normal browser renders it,
+      # unlike the embedded_html PR-artifact preview, whose sandbox blocks
+      # the report's localStorage/fetch and shows an empty page. Then add
+      # (or refresh) the report link in the PR description. PR-only:
+      # push-to-main has no PR, fork PRs get a read-only token. The Actions
+      # artifact upload below stays as the downloadable backup.
+      - name: Publish E2E report to GitHub Pages
+        if: >-
+          always() && github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ ! -f playwright-report/index.html ]]; then
+            echo "::warning::No Playwright report found; skipping Pages publish."
+            exit 0
+          fi
+          bash scripts/publish-pr-report-to-pages.sh publish "${{ github.event.pull_request.number }}" playwright-report
+          bash scripts/update-pr-body-with-report.sh "${{ github.event.pull_request.number }}" \
+            "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/pr/${{ github.event.pull_request.number }}/" \
+            "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            || echo "::warning::Pages report published, but updating the PR description failed."
+
+      # Same for pushes to main (the only push trigger): publish the report
+      # to the gh-pages root, so the site always shows the latest main
+      # report, linked from the README. Runs even when tests fail, so a
+      # broken main still shows its (failing) report.
+      - name: Publish E2E report to GitHub Pages (main)
+        if: always() && github.event_name == 'push'
+        run: |
+          if [[ ! -f playwright-report/index.html ]]; then
+            echo "::warning::No Playwright report found; skipping Pages publish."
+            exit 0
+          fi
+          bash scripts/publish-pr-report-to-pages.sh publish-root playwright-report
 
       - name: Upload Playwright report
         if: always()
