@@ -1,10 +1,7 @@
 {
-  "publishedAt": "2026-05-29T23:05:56Z",
-  "sourceCommit": "013d17960564554e8c45955b4f2d60579ce58125",
-  "sourceBranch": "cursor/player-levels-issue8-dbd5",
-  "reportDir": "/opt/cursor/artifacts/playwright-report",
-  "lastRun": {
-    "status": "passed",
-    "failedTests": []
-  }
+  "publishedAt": "2026-12-27T21:37:39Z",
+  "sourceCommit": "7491beb549e925028c608c109b5d929ac25c5152",
+  "sourceBranch": "main",
+  "workflowRun": "52173872561",
+  "workflowRunUrl": "https://github.com/Kiryushin-Andrey/volley-game-central/actions/runs/52173872561"
 }
